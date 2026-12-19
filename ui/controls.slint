@@ -1,0 +1,107 @@
+export component Label inherits Text {
+    color: #f3f2fb;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+export component Hint inherits Label {
+    color: #abaabe;
+    font-size: 13px;
+}
+export component Panel inherits Rectangle {
+    border-radius: 14px;
+    background: #191a25;
+    border-width: 1px;
+    border-color: #2a2b3a;
+}
+export component Click inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <string> description;
+    out property <bool> hover: pointer.has-hover && enabled;
+    out property <bool> down: pointer.pressed && enabled;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: description;
+    accessible-enabled: enabled;
+    accessible-action-default => { if root.enabled {root.clicked();} }
+    forward-focus: keys;
+    @children
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {root.clicked(); return accept;}
+            return reject;
+        }
+    }
+    if keys.has-focus: Rectangle {
+        border-radius: root.border-radius;
+        border-color: #c9bfff;
+        border-width: 1px;
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {root.clicked();}
+    }
+}
+export component Action inherits Click {
+    in property <string> label;
+    in property <bool> primary;
+    in property <image> symbol;
+    in property <bool> has-icon: symbol.width > 0;
+    description: label;
+    min-height: 36px;
+    preferred-height: 40px;
+    preferred-width: content.preferred-width + 32px;
+    border-radius: 9px;
+    border-width: primary ? 0px : 1px;
+    border-color: self.hover ? #575270 : #363746;
+    background: !self.enabled ? #2a2939 : primary ? (self.down ? #8366eb : self.hover ? #b8a4ff : #a78bfa) : (self.down ? #1b1a27 : self.hover ? #303042 : #232431);
+    content := HorizontalLayout {
+        alignment: center;
+        spacing: 9px;
+        if root.has-icon: Image {width: 17px; height: 17px; cross-axis-self-alignment: center; source: root.symbol; colorize: title.color;}
+        title := Label {
+            text: root.label;
+            font-size: 13px;
+            font-weight: 600;
+            color: !root.enabled ? #88859c : root.primary ? #17122b : #eeecfa;
+        }
+    }
+}
+export component NavItem inherits Click {
+    in property <string> label;
+    in property <image> symbol;
+    in property <bool> active;
+    description: label;
+    border-radius: 9px;
+    background: active ? #302748 : self.hover ? #222330 : transparent;
+    Image {x: 14px; width: 19px; height: 19px; source: root.symbol; colorize: root.active ? #ba9dff : root.hover ? #e5defe : #9b9aaf;}
+    Label {x: 46px; width: parent.width - 48px; text: root.label; color: root.active ? #d1bcff : root.hover ? #ffffff : #c0bfd2; font-weight: root.active ? 600 : 450;}
+}
+export component Shortcut inherits Click {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> symbol;
+    in property <color> tone;
+    description: title;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: self.hover ? tone.transparentize(0.5) : #2b2b3b;
+    background: self.hover ? #21212f : #191a25;
+    Rectangle {
+        x: 19px;y: 18px;width: 40px;height: 40px;border-radius: 11px;
+        background: root.tone.transparentize(0.89);
+        Image {width: 22px;height: 22px;source: root.symbol;colorize: root.tone;}
+    }
+    Image {x: parent.width - 37px;y: 20px;width: 18px;height: 18px;source: @image-url("../assets/open.svg");colorize: root.hover ? root.tone : #78778c;}
+    Label {x: 19px; y: parent.height - 67px;height: 25px;width: parent.width - 30px;text: root.title;font-size: 16px;font-weight: 600;}
+    Hint {x: 19px; y: parent.height - 41px;height: 23px;width: parent.width - 27px;text: root.subtitle;}
+}
+export component Section inherits Text {
+    color: #89889f;
+    font-weight: 650;
+    font-size: 11px;
+    letter-spacing: 1.3px;
+    vertical-alignment: center;
+}

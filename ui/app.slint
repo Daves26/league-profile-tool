@@ -1,0 +1,307 @@
+import { Palette, TextEdit, LineEdit, ComboBox, ListView, AboutSlint } from "std-widgets.slint";
+import { Label, Hint, Panel, Click, Action, NavItem, Shortcut, Section } from "controls.slint";
+
+export struct Tile { title:string, note:string, photo:image, failed:bool }
+export struct Row { name:string, date:string }
+struct Destination { label:string, title:string, detail:string, icon:image }
+
+export component AppWindow inherits Window {
+    title: "League Profile Tool";
+    icon: @image-url("../assets/mark.svg");
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+    min-width: 940px; min-height: 628px;
+    preferred-width: 1090px; preferred-height: 718px;
+    background: #10111a;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    in-out property <int> screen;
+    in property <bool> detected;
+    in property <string> directory;
+    in property <string> version;
+    in property <string> original: "Consultando…";
+    in property <string> message;
+    in property <bool> failure;
+    in property <bool> busy;
+    in property <bool> loading;
+    in property <string> empty-text;
+    in-out property <string> status-text;
+    in-out property <string> lobby;
+    in-out property <string> endpoint: "/lol-summoner/v1/current-summoner";
+    in-out property <string> body;
+    in property <string> response;
+    in-out property <int> verb;
+    in-out property <int> queue;
+    in-out property <int> tier: 3;
+    in-out property <int> division;
+    in property <[Tile]> tiles;
+    in property <[Row]> rows;
+    in property <int> page;
+    changed page => {root.hovered-title="";}
+    changed tiles => {root.hovered-title="";}
+    changed screen => {root.hovered-title="";}
+    in property <int> pages;
+    in property <int> count;
+    in property <string> detail;
+    in property <string> sort-name: "Nombre";
+    in property <string> sort-date: "Fecha de compra";
+    in-out property <string> query;
+    in property <bool> has-history;
+    callback navigate(int);
+    callback link(int);
+    callback submit();
+    callback save-rank(string,string,string);
+    callback api(string);
+    callback dismiss();
+    callback select-item(int);
+    callback change-page(int);
+    callback search(string);
+    callback back();
+    callback refresh();
+    callback sort(bool);
+    callback clear-history();
+    private property <string> hovered-title;
+    private property <bool> gallery: screen==2 || screen==3 || screen==4 || screen==7;
+    private property <bool> portrait: screen==4 && detail!="";
+    private property <bool> purchases: screen==7 && detail!="";
+    private property <length> step: min(46px,(root.height - 181px) / 10);
+    private property <[Destination]> sections: [
+        {label:"Inicio",title:"Inicio",detail:"",icon:@image-url("../assets/home.svg")},
+        {label:"Estado",title:"Estado de chat",detail:"Personaliza el mensaje que ven tus amigos en su lista de contactos.",icon:@image-url("../assets/status.svg")},
+        {label:"Iconos chibi",title:"Iconos chibi",detail:"Elige un icono de la colección clásica para aplicarlo a tu perfil.",icon:@image-url("../assets/chibi.svg")},
+        {label:"Otros iconos",title:"Catálogo de iconos",detail:"Tus amigos verán el icono en el chat. El cambio es temporal y puede restablecerse.",icon:@image-url("../assets/icons.svg")},
+        {label:"Fondo de perfil",title:"Fondo de perfil",detail:"Selecciona un campeón y después el aspecto que quieras usar como fondo.",icon:@image-url("../assets/image.svg")},
+        {label:"Rango de chat",title:"Rango de chat",detail:"Ajusta el rango visible en la tarjeta de chat. Tu clasificación real se mantiene.",icon:@image-url("../assets/rank.svg")},
+        {label:"Práctica",title:"Sala de práctica",detail:"Crea una sala personalizada en la Grieta del Invocador.",icon:@image-url("../assets/practice.svg")},
+        {label:"Mis compras",title:"Historial de compras",detail:"Consulta cuándo conseguiste cada campeón y sus aspectos.",icon:@image-url("../assets/history.svg")},
+        {label:"API local",title:"API local",detail:"Envía solicitudes al cliente de League de este equipo. Las escrituras pueden modificar tu cuenta.",icon:@image-url("../assets/api.svg")},
+        {label:"Ayuda y créditos",title:"Ayuda y conexión",detail:"Revisa la conexión con League of Legends y los datos de la aplicación.",icon:@image-url("../assets/help.svg")}
+    ];
+    sidebar := Rectangle {
+        x: 0; width: 222px;
+        background: #151620;
+        Rectangle { x: parent.width - 1px; width: 1px; background: #272835; }
+        Image { x: 24px; y: 25px; width: 38px; height: 38px; source: @image-url("../assets/mark.svg"); }
+        Label { x: 72px; y: 19px; height: 29px; text: "League"; font-size: 20px; font-weight: 700; }
+        Section { x: 73px; y: 46px; height: 17px; text: "PROFILE TOOL"; font-size: 10px; color: #b6a7e0; }
+        Section { x: 28px; y: 88px + root.step; height: 24px; text: "PERFIL"; }
+        Section { x: 28px; y: 120px + root.step * 6; height: 24px; text: "HERRAMIENTAS"; }
+        for section[i] in root.sections: NavItem {
+            x: 14px;
+            y: i==9 ? parent.height - self.height - 16px : 84px + i * root.step + (i>=1 ? 32px : 0px) + (i>=6 ? 32px : 0px);
+            width: parent.width - 28px; height: root.step - 4px;
+            symbol: section.icon; label: section.label; active: root.screen==i;
+            clicked => {root.navigate(i);}
+        }
+        Rectangle { x: 25px; y: parent.height - root.step - 25px; width: parent.width - 50px; height: 1px; background: #2d2e3b; }
+    }
+    area := Rectangle {
+        x: sidebar.width + 32px;
+        width: parent.width - self.x - 32px;
+        y: 0;
+        Label {x: 0;y: 24px;height: 42px;font-size: 27px;font-weight: 650;text: root.sections[root.screen].title;}
+        Click {
+            x: parent.width - self.width; y: 29px; width: root.detected ? 159px : 175px; height: 33px;
+            border-radius: 17px; border-width: 1px;
+            border-color: self.hover ? #535369 : #323345;
+            background: #1a1b27;
+            description: "Estado de conexión";
+            Rectangle {x: 14px; width: 8px; height: 8px; border-radius: 4px; background: root.detected ? #68dfb0 : #f5b864;}
+            Label {x: 31px; text: root.detected ? "Cliente detectado" : "Esperando a League"; font-size: 12px; color: #d1cfdf; font-weight: 500;}
+            Image {x: parent.width - 24px; width: 14px; height: 14px; source: @image-url("../assets/right.svg"); colorize: #9091a4;}
+            clicked => {root.navigate(9);}
+        }
+        if root.screen != 0: Hint {
+            x: 0; y: 68px; width: parent.width; height: 40px;
+            vertical-alignment: top; text: root.sections[root.screen].detail; wrap: word-wrap; font-size: 14px;
+        }
+        if root.screen==0: Rectangle {
+            y: 89px; height: parent.height - self.y - 26px;
+            hero := Rectangle {
+                y: 0; width: parent.width; height: min(305px,parent.height * 0.425,self.width / 3);
+                border-radius: 17px; clip: true; background: #211c40;
+                // Anchor the portrait on the right without stretching it on wide screens.
+                art := Image {
+                    x: parent.width - self.width; y: 0;
+                    width: min(parent.width, parent.height * 3.3); height: parent.height;
+                    source: @image-url("ahri-banner.jpg");
+                    image-fit: cover; vertical-alignment: top;
+                }
+                Rectangle {
+                    x: art.x; y: 0; width: art.width * 0.28; height: art.height;
+                    background: @linear-gradient(90deg, #211c40, #211c4000);
+                }
+                Rectangle {border-radius: 17px; border-color: #bca3ff30; border-width: 1px;}
+                Section {x: 30px; y: parent.height * 0.5 - 84px; height: 22px; text: "LEAGUE OF LEGENDS"; color: #c4b2ff;}
+                Label {x: 29px; y: parent.height * 0.5 - 58px; height: 46px; font-size: parent.width < 735px ? 29px : 33px; font-weight: 700; text: "Personaliza tu perfil";}
+                Label {x: 30px; y: parent.height * 0.5 - 10px; height: 27px; text: "Cambia tu estado, tu icono y tu fondo."; color: #d8d2ec; font-size: 15px;}
+                Action {x: 30px; y: parent.height * 0.5 + 39px; height: 42px; width: 155px; primary: true; label: "Editar estado"; symbol: @image-url("../assets/status.svg"); clicked => {root.navigate(1);}}
+            }
+            Label {x: 0; y: hero.height + 16px; height: 34px; text: "Accesos rápidos"; font-size: 18px; font-weight: 600;}
+            HorizontalLayout {
+                y: hero.height + 62px; width: parent.width; height: min(176px,parent.height * 0.295);
+                spacing: 15px;
+                Shortcut {title:"Iconos chibi";subtitle:"Colección clásica";tone:#bc9dff;symbol:@image-url("../assets/chibi.svg");clicked=>{root.navigate(2);}}
+                Shortcut {title:"Fondo de perfil";subtitle:"Campeones y aspectos";tone:#78cafa;symbol:@image-url("../assets/image.svg");clicked=>{root.navigate(4);}}
+                Shortcut {title:"Rango de chat";subtitle:"Tarjeta de jugador";tone:#f7c373;symbol:@image-url("../assets/rank.svg");clicked=>{root.navigate(5);}}
+            }
+            Panel {
+                y: parent.height - self.height; height: 67px;
+                Hint {x: 20px; y: 11px; height: 20px; text:"Versión instalada";font-size:12px;}
+                Label {x: 20px; y: 32px; height: 22px; text:root.version;font-weight:600;}
+                Rectangle {x: 151px; height: 29px; width: 1px;background:#343445;}
+                Hint {x: 174px; y: 11px; height: 20px; text:"Última original"; font-size:12px;}
+                Label {x: 174px; y: 32px; height: 22px; text:root.original;font-weight:600;}
+                Action { x: parent.width - 249px; width: 108px; height: 36px; label:"GitHub";symbol:@image-url("../assets/github.svg");clicked=>{root.link(0);}}
+                Action { x: parent.width - 130px; width: 112px; height: 36px; label:"YouTube";symbol:@image-url("../assets/youtube.svg");clicked=>{root.link(1);}}
+            }
+        }
+        content := Rectangle {
+            y: 119px; width: parent.width; height: parent.height - self.y - 32px;
+            if root.screen==1 || root.screen==6: Panel {
+                y: 0; height: root.screen==1 ? 344px : 260px;
+                Label {x: 24px; y: 22px; height: 24px; font-weight: 600; text:root.screen==1 ? "Mensaje de estado" : "Nombre de la sala";font-size:16px;}
+                if root.screen==1: TextEdit {x: 24px; y: 62px; width: parent.width - 48px; height: 145px; placeholder-text:"Escribe tu estado…";text <=> root.status-text;wrap:word-wrap;}
+                if root.screen==6: LineEdit {x:24px;y:62px;width: parent.width - 48px; height: 40px;placeholder-text:"Practice Tool";text <=> root.lobby;accepted=>{root.submit();}}
+                Hint {x:24px;y:parent.height - 124px;height:42px;width:parent.width - 48px;wrap:word-wrap;
+                    text:root.screen==1 ? "Un mensaje demasiado largo puede afectar al chat o a la lista de amigos. Deja el campo vacío para borrar tu estado." : "La sala admite hasta cinco jugadores por equipo y permite añadir bots. Si dejas el nombre vacío se usará «Practice Tool».";}
+                Action {x:24px; y:parent.height - 64px;height:40px;width:162px;primary:true;label:root.busy ? "Enviando…" : root.screen==1 ? "Guardar estado" : "Crear sala";enabled: !root.busy;clicked=>{root.submit();}}
+            }
+            if root.screen==5: Panel {
+                y:0; height: 210px;
+                HorizontalLayout {
+                    x:24px;y:22px;width:parent.width - 48px;height:79px;spacing:16px;
+                    VerticalLayout {spacing:10px;
+                        Label {text:"Cola";font-weight:600;}
+                        q := ComboBox {height:40px;min-width:180px;model:["RANKED_SOLO_5x5","RANKED_TFT"];current-index <=> root.queue;}
+                    }
+                    VerticalLayout {spacing:10px;
+                        Label {text:"Rango";font-weight:600;}
+                        t := ComboBox {height:40px;model:["IRON","BRONZE","SILVER","GOLD","PLATINUM","EMERALD","DIAMOND","MASTER","GRANDMASTER","CHALLENGER"];current-index <=> root.tier;}
+                    }
+                    VerticalLayout {spacing:10px;
+                        Label {text:"División";font-weight:600;}
+                        d := ComboBox {height:40px;model:["I","II","III","IV"];current-index <=> root.division;}
+                    }
+                }
+                Action { x:24px;y:142px;height:40px;width:154px;primary:true;enabled:!root.busy;label:root.busy ? "Enviando…" : "Aplicar rango";clicked=>{root.save-rank(q.current-value,t.current-value,d.current-value);}}
+            }
+
+            if root.gallery: Rectangle {
+                if root.detail!="": Action {x:0; y:0; height:40px; width:111px; symbol:@image-url("../assets/left.svg"); label:"Volver"; clicked=>{root.back();}}
+                if root.detail!="": Label {x:128px; y:0; height:40px; width:parent.width - 128px; font-size:18px; font-weight:600; text:root.detail;}
+                if root.detail=="" && root.screen!=2 && (root.screen!=7 || root.has-history): LineEdit {
+                    x:0;y:0;height:40px;width: min(384px,parent.width - 195px);
+                    placeholder-text:root.screen==3 ? "Buscar icono por nombre o ID" : "Buscar campeón";
+                    text <=> root.query; edited(value)=>{root.search(value);}
+                }
+                if root.detail=="" && root.screen==2: Label {x:0;y:0;height:40px;text:"Colección clásica";font-size:17px;font-weight:600;}
+                if root.detail=="" && root.screen!=2 && (root.screen!=7 || root.has-history): Action {
+                    x:parent.width - self.width;y:0;width:135px;height:40px;enabled:!root.loading;
+                    label:"Recargar";symbol:@image-url("../assets/refresh.svg");clicked=>{root.refresh();}
+                }
+                if root.screen==7 && !root.has-history && !root.loading: Panel {
+                    y:0; height:192px;
+                    Label {x:24px;y:24px;height:27px;font-weight:600;font-size:17px;text:"Tus campeones y aspectos";}
+                    Hint {x:24px;y:56px;height:38px;width:parent.width - 48px;wrap:word-wrap;text:"Inicia sesión en League para ver tus campeones por orden de compra. Selecciona uno para ver sus aspectos y las fechas de adquisición.";}
+                    Action {x:24px;y:122px;height:42px;width:184px;label:"Consultar compras";primary:true;clicked=>{root.refresh();}}
+                }
+                if root.purchases: Panel {
+                    y:58px;height:parent.height - self.y;
+                    Click {x:0;y:0;height:46px;width:parent.width * 0.60;description:"Ordenar por nombre";
+                        Label {x:17px;color:#c0a9ff;text:root.sort-name;font-weight:600;}clicked=>{root.sort(false);}}
+                    Click {x:parent.width * 0.60;y:0;height:46px;width:parent.width * 0.40;description:"Ordenar por fecha";
+                        Label {x:14px;color:#c0a9ff;text:root.sort-date;font-weight:600;}clicked=>{root.sort(true);}}
+                    ListView { x:1px;y:46px;width:parent.width - 2px;height:parent.height - 57px;
+                        for row[i] in root.rows: Rectangle {
+                            height:42px; background:mod(i,2)==0 ? #21222e : #191a25;
+                            Label {x:16px;width:parent.width * 0.60 - 32px;text:row.name;}
+                            Hint {x:parent.width * 0.60 + 14px;width:parent.width * 0.4 - 20px;text:row.date;}
+                        }
+                    }
+                }
+                if !root.purchases && (root.loading || root.tiles.length==0) && (root.screen!=7 || root.loading || root.has-history): Hint {
+                    width:parent.width - 60px;height:85px;horizontal-alignment:center;wrap:word-wrap;font-size:15px;
+                    text:root.loading ? "Cargando colección…" : root.empty-text;
+                }
+                if !root.purchases && !root.loading && root.tiles.length>0: Rectangle {
+                    y:59px; height:parent.height - self.y - 58px;
+                    private property <int> cols: root.portrait ? 5 : 6;
+                    private property <length> cell-w: (self.width + 12px) / self.cols;
+                    private property <length> cell-h: min(root.portrait ? 405px : 221px,(self.height + 12px) / (root.portrait ? 1 : 2));
+                    for tile[i] in root.tiles: Click {
+                        x: mod(i,parent.cols)*parent.cell-w;
+                        y: floor(i/parent.cols)*parent.cell-h;
+                        height:parent.cell-h - 12px;width:parent.cell-w - 12px;
+                        border-radius:12px;border-width:1px;
+                        border-color:self.hover ? #b59ffc : #303141;
+                        background:self.down ? #3b3057 : self.hover ? #282639 : #1a1b27;
+                        description:tile.title; enabled: !root.busy;
+                        changed hover => {
+                            if self.hover {root.hovered-title = tile.title;}
+                            else if root.hovered-title == tile.title {root.hovered-title = "";}
+                        }
+                        box := Rectangle {
+                            y: max(9px,(parent.height - self.height - (root.portrait ? 64px : tile.note!="" ? 39px : 23px)) / 2);
+                            height:min(parent.height - (root.portrait ? 78px : tile.note!="" ? 57px : 40px),root.portrait ? 1.85 * (parent.width - 18px) : parent.width - 18px);
+                            width:root.portrait ? parent.width - 18px : self.height;
+                            border-radius:8px;clip:true;background:#232432;
+                            if tile.photo.width>0: Image { width:100%;height:100%;source:tile.photo;image-fit:cover; }
+                            if tile.photo.width==0: Image {width:30px;height:30px;source:@image-url("../assets/image.svg");colorize:tile.failed ? #a28aba : #666578;}
+                        }
+                        Label {y: box.y + box.height + 3px;width:parent.width - 10px;height:root.portrait ? 39px : 22px;text:tile.title;
+                            wrap:root.portrait ? word-wrap : no-wrap; horizontal-alignment:center;font-size:13px;font-weight:600;}
+                        if tile.note!="": Hint {y:box.y + box.height + (root.portrait ? 42px : 25px);width:parent.width - 4px;height:17px;horizontal-alignment:center;text:tile.note;font-size:11px;}
+                    }
+                }
+                if !root.purchases && !root.loading && root.count>0: Rectangle {
+                    y:parent.height - 38px;height:38px;
+                    Hint {x:0;width:parent.width - 224px;text:root.hovered-title!="" ? root.hovered-title : root.count==1 ? "1 resultado" : root.count + " resultados";}
+                    Action {x:parent.width - 210px;width:44px; height:36px;description:"Página anterior";symbol:@image-url("../assets/left.svg");enabled:root.page>0;clicked=>{root.change-page(-1);}}
+                    Label {x:parent.width - 166px;width:122px;text:(root.page + 1) + "  /  " + root.pages;horizontal-alignment:center;}
+                    Action {x:parent.width - 44px;width:44px;height:36px;description:"Página siguiente";symbol:@image-url("../assets/right.svg");enabled:root.page+1<root.pages;clicked=>{root.change-page(1);}}
+                }
+            }
+            if root.screen==8: Rectangle {
+                HorizontalLayout { y:0; height:42px; spacing:12px;
+                    method := ComboBox {model:["GET","POST","PUT","PATCH","DELETE"];current-index <=> root.verb;width:160px;height:42px;}
+                    LineEdit {text <=> root.endpoint;placeholder-text:"/ruta/local";height:42px;}
+                    Action {primary:true;width:117px;height:42px;label:root.busy ? "Enviando…" : "Enviar";enabled:!root.busy;clicked=>{root.api(method.current-value);}}
+                }
+                Label {x:0;y:56px;height:28px;text:"Cuerpo JSON";font-weight:600;}
+                TextEdit { x:0;y:91px;width:parent.width;height:parent.height * 0.24; text <=> root.body;placeholder-text:"Opcional";font-family:"Consolas";font-size:14px;wrap:word-wrap;}
+                Label { x:0;y:107px + parent.height * 0.24;height:32px;text:"Respuesta";font-weight:600;}
+                Action { x:parent.width - 114px; y:106px + parent.height * 0.24; width:114px;height:36px;label:"Copiar todo";enabled:root.response!="";clicked=>{output.select-all();output.copy();output.clear-selection();}}
+                output := TextEdit { x:0; y:153px + parent.height * 0.24;width:parent.width;height:parent.height - self.y;read-only:true;text:root.response;placeholder-text:"Aquí aparecerá la respuesta del cliente.";font-family:"Consolas";font-size:14px;wrap:word-wrap;}
+            }
+            if root.screen==9: Rectangle {
+                Panel {
+                    y:0;height:260px;
+                    Label {x:22px;y:16px;height:30px;font-weight:600;font-size:17px;text:"¿Cómo conecto el cliente?";}
+                    Hint {x:22px;y:56px;height:86px;width:parent.width - 44px;vertical-alignment:top;wrap:word-wrap;font-size:14px;
+                        text:"1. Abre League of Legends e inicia sesión.\n2. En el Administrador de tareas, abre las propiedades de LeagueClient.exe.\n3. Copia la ruta de su carpeta en config/clientPath.txt junto al ejecutable. Guarda el archivo y vuelve a abrir la herramienta.";}
+                    Section {x:22px;y:151px;height:24px;text:"CARPETA DEL CLIENTE";}
+                    LineEdit {x:22px;y:185px;width:parent.width - 44px;height:42px;text:root.directory;read-only:true;}
+                }
+                Panel {
+                    y:276px;height:174px;
+                    Label {x:22px;y:16px;height:30px;font-weight:600;font-size:17px;text:"¿Hay más actualizaciones?";}
+                    Hint {x:22px;y:52px;height:70px;vertical-alignment:top;width:parent.width - 322px;wrap:word-wrap;
+                        text:"El proyecto original de MManoah ya no recibe actualizaciones. Las funciones de esta edición dependen de la versión de League.";}
+                    Hint {x:22px;y:119px;height:42px;width:parent.width - 322px;wrap:word-wrap;text:"Proyecto independiente sin afiliación con Riot Games.";}
+                    AboutSlint { x:parent.width - 294px; width:280px; height:116px; }
+                }
+            }
+        }
+    }
+    if root.message!="": Rectangle {
+        x:parent.width - self.width - 31px;y:parent.height - self.height - 22px;
+        height:68px;width:min(596px,area.width);
+        background:root.failure ? #3b2232 : #173431;
+        border-color:root.failure ? #a25273 : #348270;border-width:1px;border-radius:12px;
+        Label {x:18px;width:parent.width - 68px;height:54px;wrap:word-wrap;text:root.message;font-size:13px;}
+        Click { x:parent.width - 42px;width:32px;height:32px;description:"Cerrar";
+            Image {width:17px;height:17px;source:@image-url("../assets/close.svg");colorize:#ede7ff;}
+            clicked=>{root.dismiss();}
+        }
+    }
+}

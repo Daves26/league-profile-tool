@@ -1,0 +1,11 @@
+# Ahri · Portada de League Profile Tool
+
+Ilustración creada con la herramienta integrada ImageGen. La referencia de composición y color fue una vista de [dusk.svg](dusk.svg), el paisaje anterior de la aplicación. El original se conserva como [ahri.png](ahri.png). La compilación genera la copia optimizada que integra el ejecutable.
+
+## Prompt
+
+Create one finished, wide, borderless 3:1 panoramic banner illustration for a dark desktop app. The supplied artwork is the style and layout reference. Reimagine this landscape with Ahri, the Nine-Tailed Fox from League of Legends, as the central subject IN PLACE OF the castle. Keep the broad empty dark indigo left side, moon with fine celestial concentric circles, stars, pine silhouettes, overlapping purple mountains and twilight violet sky. Maintain the reference's graphic flat vector poster style: elegant hard-edged cel shapes in layered indigo, lilac and mauve, with restrained gradients of moonlight.
+
+Place Ahri's face at x=76% and y=43%. Beautiful, confident adult Ahri in 3/4 profile facing left, recognizable tall dark fox ears entirely visible inside the frame, long flowing midnight hair, delicate golden eyes, three fine whisker markings on each cheek, traditional red, white and gold fox mage robes. A graceful hand holds a small luminous cyan-blue spirit orb just left of her at x=61%. A fan of her nine fluffy sweeping ivory fox tails tinted lilac and blue curves around her to the right and below, backlit against the mountains. The warm ivory full moon behind her head silhouettes the fox ears. Show her upper body at a strong readable scale like a carefully art-directed character poster. Use spare stars and a few tiny floating motes of fox fire. Keep her face, ears and orb safely inside the frame with breathing room above her ears.
+
+Very important: the LEFT 48 percent of the composition stays quiet, extremely dark solid indigo #211c40 with very subtle tonal landscape silhouettes fading into it, fully unoccupied for separate UI copy. Keep all bright details confined to the right half. Artwork only, full bleed, no words, no typography, no watermark, no frame, no UI, no castle, no other characters. A beautifully composed illustration in clean vector shapes, neither photographic nor 3D.

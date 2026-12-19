@@ -13,8 +13,6 @@ use std::{
 const DRAGON: &str = "https://ddragon.leagueoflegends.com";
 const COMMUNITY: &str =
     "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1";
-const VERSION: &str =
-    "https://raw.githubusercontent.com/MManoah/league-profile-tool/master/version.json";
 const LIMIT: u64 = 80 * 1024 * 1024;
 const DAY: u64 = 86400;
 
@@ -99,7 +97,7 @@ fn save_cache(path: &std::path::Path, bytes: &[u8]) {
         let _ = fs::rename(temp, path);
     }
 }
-fn public_client() -> Result<&'static Client> {
+pub(crate) fn public_client() -> Result<&'static Client> {
     static PUBLIC: OnceLock<Result<Client>> = OnceLock::new();
     PUBLIC
         .get_or_init(|| {
@@ -153,12 +151,6 @@ fn json(url: &str, ttl: u64) -> Result<Value> {
         serde_json::from_slice(b).map_err(|_| "Invalid catalog.".into())
     })
 }
-pub fn upstream() -> Result<String> {
-    json(VERSION, 6 * 3600)?["version"]
-        .as_str()
-        .map(String::from)
-        .ok_or_else(|| "Unavailable".into())
-}
 pub fn version() -> Result<String> {
     let data = json(&format!("{DRAGON}/api/versions.json"), 6 * 3600)?;
     data[0]
@@ -195,9 +187,12 @@ pub fn skins(alias: &str) -> Result<Vec<Entry>> {
         &format!("{DRAGON}/cdn/{v}/data/en_US/champion/{alias}.json"),
         30 * DAY,
     )?;
-    let c = &data["data"][alias];
+    skin_entries(alias, &data["data"][alias])
+}
+
+fn skin_entries(alias: &str, c: &Value) -> Result<Vec<Entry>> {
     let mut entries = vec![];
-    for skin in c["skins"].as_array().ok_or("No skins found.")? {
+    for skin in crate::skin_rows::skins_only(c["skins"].as_array().ok_or("No skins found.")?) {
         let Some(id) = skin["id"].as_str().and_then(|s| s.parse().ok()) else {
             continue;
         };
@@ -276,9 +271,32 @@ pub fn picture(url: &str) -> Result<image::RgbaImage> {
 mod tests {
     use super::*;
     #[test]
+    fn background_skins_exclude_chromas_without_guessing_from_names() {
+        let champion = serde_json::json!({"name": "Ahri", "skins": [
+            {"id":"103000","num":0,"name":"default","chromas":false},
+            {"id":"103004","num":4,"name":"Popstar Ahri","chromas":true},
+            {"id":"103008","num":8,"name":"Popstar Ahri (Amethyst)","parentSkin":4},
+            {"id":"103065","num":65,"name":"Prestige K/DA Ahri (2022)","chromas":false},
+            {"id":"103201","num":201,"name":"No color in this name","parentSkin":0}
+        ]});
+        let entries = skin_entries("Ahri", &champion).unwrap();
+        assert_eq!(
+            entries
+                .iter()
+                .map(|e| (e.id, e.name.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (103000, "Ahri"),
+                (103004, "Popstar Ahri"),
+                (103065, "Prestige K/DA Ahri (2022)")
+            ]
+        );
+        assert!(entries[1].url.ends_with("/Ahri_4.jpg"));
+    }
+
+    #[test]
     #[ignore = "Downloads public catalog resources only"]
     fn public_catalogs() {
-        println!("Upstream {:?}", upstream());
         let champs = champions().unwrap();
         let ahri = champs.iter().find(|c| c.alias == "Ahri").unwrap();
         assert!(picture(&ahri.url).unwrap().width() > 0);

@@ -255,7 +255,8 @@ fn inventory(data: &Value) -> Result<Vec<Owned>> {
         }
         let alias = c["alias"].as_str().unwrap_or_default().to_owned();
         let mut skins = Vec::new();
-        for s in c["skins"].as_array().into_iter().flatten() {
+        let rows = c["skins"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        for s in crate::skin_rows::skins_only(rows) {
             if s["ownership"]["owned"] != true
                 || s["isBase"] == true
                 || s["num"] == 0
@@ -337,6 +338,23 @@ mod tests {
         assert_eq!(lobby["customGameLobby"]["lobbyName"], "Practice Tool");
         assert_eq!(lobby["customGameLobby"]["configuration"]["teamSize"], 5);
     }
+    #[test]
+    fn purchase_history_excludes_even_separately_listed_chromas() {
+        let records = inventory(&json!([{"name":"Test", "ownership":{"owned":true}, "skins":[
+            {"id":1012,"name":"Localized child","ownership":{"owned":true}},
+            {"id":"1013","name":"Another child","ownership":{"owned":true}},
+            {"id":1001,"name":"Parent (Limited)","ownership":{"owned":true},"purchased":250,
+             "chromas":[{"id":"1012","ownership":{"owned":true}}]},
+            {"id":1002,"name":"Unowned parent","ownership":{"owned":false},"chromas":[{"id":1013}]},
+            {"id":1014,"name":"Typed child","skinType":"CHROMA","ownership":{"owned":true}},
+            {"id":1015,"name":"Flagged child","isChroma":true,"ownership":{"owned":true}}
+        ]}])).unwrap();
+        let skins = &records[0].skins;
+        assert_eq!(skins.len(), 1);
+        assert_eq!(skins[0].name, "Parent (Limited)");
+        assert_eq!(skins[0].time, 250);
+    }
+
     #[test]
     fn owned_only() {
         let records=inventory(&json!([

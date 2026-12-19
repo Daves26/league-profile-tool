@@ -4,7 +4,7 @@ Customize your League of Legends profile and look up your purchase history on **
 
 **[Download version 3.0.2 for Windows x64](https://github.com/Daves26/league-profile-tool/releases/download/v3.0.2/League-Profile-Tool-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/Daves26/league-profile-tool/releases/tag/v3.0.2)
 
-![Home screen with Ahri and shortcuts to icons, profile backgrounds and chat rank](https://raw.githubusercontent.com/Daves26/league-profile-tool/v3.0.2/docs/home.png)
+![LeBlanc in a gold headdress and violet robes against the Noxian skyline, as seen in the Home banner](assets/leblanc.jpg)
 
 ## Getting started
 
@@ -15,22 +15,22 @@ Customize your League of Legends profile and look up your purchase history on **
 
 ## Features
 
-- **Home** shows the installed version and links to the original project and channel. **Latest upstream** refers to MManoah’s project. Check [Releases](https://github.com/Daves26/league-profile-tool/releases) for updates to this fork.
+- **Home** shows the installed version and checks the latest stable release of this fork. **GitHub** opens Daves26’s repository; **Releases** opens its [release downloads](https://github.com/Daves26/league-profile-tool/releases). Updates are downloaded manually, never installed automatically. The original creator’s channel remains in Help & credits.
 - **Status** supports multiple lines. Save an empty message to clear your status.
 - **Chibi icons** includes all 30 icons bundled with the original app.
 - **Custom icons** lets you search CommunityDragon by title or ID. Chat icon changes are temporary.
-- **Profile background** lets you search champions and choose a skin. Some variants may lack a preview.
+- **Profile background** lets you search champions and choose a skin. Chromas are omitted. Some skins may lack a preview.
 - **Chat rank** sets the queue, rank and division displayed on your chat card. It leaves your actual ranking unchanged.
 - **Practice** creates a custom lobby. Leave the name blank to use “Practice Tool”.
-- **My purchases** lists champions you own. Choose one to view its skins. Click a column header to sort by name or purchase date. Dates use local time and the YYYY-MM-DD format.
+- **My purchases** lists champions you own. Choose one to view owned skins without chromas. Click a column header to sort by name or purchase date. Dates use local time and the YYYY-MM-DD format.
 - **Local API** supports GET, POST, PUT, PATCH and DELETE. Enter just the path, such as `/lol-summoner/v1/current-summoner`. The JSON body is optional. Review requests before sending them because they can change your account.
 - **Help & credits** shows the detected client folder and project information.
 
 ## Data and performance
 
-The app reads the local League session file and sends authenticated requests over HTTPS to 127.0.0.1 with proxies and redirects disabled. Only this local connection accepts the League client’s self-signed certificate. The app retrieves public catalogs separately from Data Dragon and CommunityDragon and checks the original project’s version on GitHub.
+The app reads the local League session file and sends authenticated requests over HTTPS to 127.0.0.1 with proxies and redirects disabled. Only this local connection accepts the League client’s self-signed certificate. The app retrieves public catalogs separately from Data Dragon and CommunityDragon and checks this fork’s latest published release on GitHub.
 
-The executable includes the interface, artwork and chibi collection. Downloads and image decoding run in the background. Each page shows up to 12 thumbnails or five skins. Navigating away discards pending work for the previous page.
+The executable includes the interface, artwork and chibi collection. Downloads and image decoding run in the background. Each collection scrolls continuously. Cards and thumbnails load around the visible rows, and leaving a collection discards its pending images.
 
 Public resources are cached in `%LOCALAPPDATA%\LeagueProfileTool\cache-v1`. Periodic cleanup removes the oldest files first when the cache reaches 80 MiB. The app keeps purchases and local API responses out of the disk cache.
 
@@ -55,6 +55,6 @@ The catalog test needs internet access on its first run. Run `python tests/mock_
 
 ## Credits
 
-The code retains the [MIT license](LICENSE) from MManoah’s original project. The interface uses [Slint](https://slint.dev/). The [Ahri banner](assets/ahri-prompt.md) was created with ImageGen for this fork.
+The code retains the [MIT license](LICENSE) from MManoah’s original project. The interface uses [Slint](https://slint.dev/). The [LeBlanc banner](assets/leblanc-prompt.md) was created with ImageGen for this fork.
 
 League of Legends and its game artwork belong to Riot Games. This independent project is not endorsed by Riot Games.

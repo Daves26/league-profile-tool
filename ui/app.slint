@@ -1,4 +1,4 @@
-import { Palette, TextEdit, LineEdit, ComboBox, ListView, AboutSlint } from "std-widgets.slint";
+import { Palette, TextEdit, LineEdit, ComboBox, ListView, ScrollView, AboutSlint } from "std-widgets.slint";
 import { Label, Hint, Panel, Click, Action, NavItem, Shortcut, Section } from "controls.slint";
 
 export struct Tile { title:string, note:string, photo:image, failed:bool }
@@ -18,7 +18,8 @@ export component AppWindow inherits Window {
     in property <bool> detected;
     in property <string> directory;
     in property <string> version;
-    in property <string> original: "Loading…";
+    in property <string> latest-release: "Checking…";
+    in property <bool> update-available;
     in property <string> message;
     in property <bool> failure;
     in property <bool> busy;
@@ -35,11 +36,11 @@ export component AppWindow inherits Window {
     in-out property <int> division;
     in property <[Tile]> tiles;
     in property <[Row]> rows;
-    in property <int> page;
-    changed page => {root.hovered-title="";}
+    in-out property <length> gallery-y;
+    in property <int> gallery-revision;
+    changed gallery-y => {root.hovered-title="";}
     changed tiles => {root.hovered-title="";}
     changed screen => {root.hovered-title="";}
-    in property <int> pages;
     in property <int> count;
     in property <string> detail;
     in property <string> sort-name: "Name";
@@ -53,7 +54,7 @@ export component AppWindow inherits Window {
     callback api(string);
     callback dismiss();
     callback select-item(int);
-    callback change-page(int);
+    callback load-window(int, int, int);
     callback search(string);
     callback back();
     callback refresh();
@@ -123,7 +124,7 @@ export component AppWindow inherits Window {
                 art := Image {
                     x: parent.width - self.width; y: 0;
                     width: min(parent.width, parent.height * 3.3); height: parent.height;
-                    source: @image-url("ahri-banner.jpg");
+                    source: @image-url("../assets/leblanc.jpg");
                     image-fit: cover; vertical-alignment: top;
                 }
                 Rectangle {
@@ -149,10 +150,10 @@ export component AppWindow inherits Window {
                 Hint {x: 20px; y: 11px; height: 20px; text:"Installed version";font-size:12px;}
                 Label {x: 20px; y: 32px; height: 22px; text:root.version;font-weight:600;}
                 Rectangle {x: 151px; height: 29px; width: 1px;background:#343445;}
-                Hint {x: 174px; y: 11px; height: 20px; text:"Latest upstream"; font-size:12px;}
-                Label {x: 174px; y: 32px; height: 22px; text:root.original;font-weight:600;}
+                Hint {x: 174px; y: 11px; height: 20px; text:root.update-available ? "Update available" : "Latest fork release"; font-size:12px;}
+                Label {x: 174px; y: 32px; height: 22px; width:parent.width - 430px; text:root.latest-release;font-weight:600;}
                 Action { x: parent.width - 249px; width: 108px; height: 36px; label:"GitHub";symbol:@image-url("../assets/github.svg");clicked=>{root.link(0);}}
-                Action { x: parent.width - 130px; width: 112px; height: 36px; label:"YouTube";symbol:@image-url("../assets/youtube.svg");clicked=>{root.link(1);}}
+                Action { x: parent.width - 130px; width: 112px; height: 36px; label:"Releases";primary:root.update-available;symbol:@image-url("../assets/open.svg");clicked=>{root.link(2);}}
             }
         }
         content := Rectangle {
@@ -223,43 +224,66 @@ export component AppWindow inherits Window {
                     width:parent.width - 60px;height:85px;horizontal-alignment:center;wrap:word-wrap;font-size:15px;
                     text:root.loading ? "Loading collection…" : root.empty-text;
                 }
-                if !root.purchases && !root.loading && root.tiles.length>0: Rectangle {
-                    y:59px; height:parent.height - self.y - 58px;
-                    private property <int> cols: root.portrait ? 5 : 6;
-                    private property <length> cell-w: (self.width + 12px) / self.cols;
-                    private property <length> cell-h: min(root.portrait ? 405px : 221px,(self.height + 12px) / (root.portrait ? 1 : 2));
-                    for tile[i] in root.tiles: Click {
-                        x: mod(i,parent.cols)*parent.cell-w;
-                        y: floor(i/parent.cols)*parent.cell-h;
-                        height:parent.cell-h - 12px;width:parent.cell-w - 12px;
-                        border-radius:12px;border-width:1px;
-                        border-color:self.hover ? #b59ffc : #303141;
-                        background:self.down ? #3b3057 : self.hover ? #282639 : #1a1b27;
-                        description:tile.title; enabled: !root.busy;
-                        clicked => { root.select-item(i); }
-                        changed hover => {
-                            if self.hover {root.hovered-title = tile.title;}
-                            else if root.hovered-title == tile.title {root.hovered-title = "";}
+                if !root.purchases && !root.loading && root.tiles.length>0: nav := FocusScope {
+                    y:59px; height:parent.height - self.y - 44px; width:parent.width;
+                    key-pressed(e) => {
+                        if e.text == Key.PageDown || e.text == Key.PageUp || e.text == Key.DownArrow || e.text == Key.UpArrow || e.text == Key.Home || e.text == Key.End {
+                            let step = e.text == Key.PageDown ? -grid.visible-height : e.text == Key.PageUp ? grid.visible-height :
+                                e.text == Key.DownArrow ? -grid.cell-h : e.text == Key.UpArrow ? grid.cell-h : e.text == Key.Home ? grid.content-height : -grid.content-height;
+                            grid.content-y = clamp(grid.content-y + step, min(0px, grid.visible-height - grid.content-height), 0px);
+                            return accept;
                         }
-                        box := Rectangle {
-                            y: max(9px,(parent.height - self.height - (root.portrait ? 64px : tile.note!="" ? 39px : 23px)) / 2);
-                            height:min(parent.height - (root.portrait ? 78px : tile.note!="" ? 57px : 40px),root.portrait ? 1.85 * (parent.width - 18px) : parent.width - 18px);
-                            width:root.portrait ? parent.width - 18px : self.height;
-                            border-radius:8px;clip:true;background:#232432;
-                            if tile.photo.width>0: Image { width:100%;height:100%;source:tile.photo;image-fit:cover; }
-                            if tile.photo.width==0: Image {width:30px;height:30px;source:@image-url("../assets/image.svg");colorize:tile.failed ? #a28aba : #666578;}
+                        return reject;
+                    }
+                    grid := ScrollView {
+                        width:100%; height:100%; horizontal-scrollbar-policy: always-off;
+                        content-y <=> root.gallery-y;
+                        content-width: self.visible-width;
+                        content-height: max(self.visible-height, ceil(root.count / self.cols) * self.cell-h - 12px);
+                        private property <int> cols: root.portrait ? 5 : 6;
+                        private property <length> cell-w: (self.visible-width + 12px - (self.content-height > self.visible-height ? 16px : 0px)) / self.cols;
+                        private property <length> cell-h: max(100px, min(root.portrait ? 405px : 221px,(self.visible-height + 12px) / (root.portrait ? 1 : 2)));
+                        private property <int> visible-first: min(root.count,max(0,floor(-self.content-y / self.cell-h)) * self.cols);
+                        private property <int> visible-end: min(root.count,max(0,ceil((self.visible-height - self.content-y) / self.cell-h)) * self.cols);
+                        private property <int> first: max(0, self.visible-first - self.cols);
+                        private property <int> end: min(root.count,self.visible-end + self.cols);
+                        private property <int> revision: root.gallery-revision;
+                        changed visible-first => { root.load-window(self.visible-first,self.visible-end,self.cols); }
+                        changed visible-end => { root.load-window(self.visible-first,self.visible-end,self.cols); }
+                        changed revision => { root.load-window(self.visible-first,self.visible-end,self.cols); }
+                        init => { root.load-window(self.visible-first,self.visible-end,self.cols); }
+                        for n in max(0,grid.end - grid.first): card := Click {
+                            private property <int> index: grid.first + n;
+                            private property <Tile> tile: root.tiles[self.index];
+                            x: mod(self.index,grid.cols)*grid.cell-w;
+                            y: floor(self.index/grid.cols)*grid.cell-h;
+                            height:grid.cell-h - 12px;width:grid.cell-w - 12px;
+                            border-radius:12px;border-width:1px;
+                            border-color:self.hover ? #b59ffc : #303141;
+                            background:self.down ? #3b3057 : self.hover ? #282639 : #1a1b27;
+                            description:card.tile.title; enabled: !root.busy;
+                            clicked => { root.select-item(self.index); }
+                            changed hover => {
+                                if self.hover {root.hovered-title = card.tile.title;}
+                                else if root.hovered-title == card.tile.title {root.hovered-title = "";}
+                            }
+                            box := Rectangle {
+                                y: max(9px,(parent.height - self.height - (root.portrait ? 64px : card.tile.note!="" ? 39px : 23px)) / 2);
+                                height:min(parent.height - (root.portrait ? 78px : card.tile.note!="" ? 57px : 40px),root.portrait ? 1.85 * (parent.width - 18px) : parent.width - 18px);
+                                width:root.portrait ? parent.width - 18px : self.height;
+                                border-radius:8px;clip:true;background:#232432;
+                                if card.tile.photo.width>0: Image { width:100%;height:100%;source:card.tile.photo;image-fit:cover; }
+                                if card.tile.photo.width==0: Image {width:30px;height:30px;source:@image-url("../assets/image.svg");colorize:card.tile.failed ? #a28aba : #666578;}
+                            }
+                            Label {y: box.y + box.height + 3px;width:parent.width - 10px;height:root.portrait ? 39px : 22px;text:card.tile.title;
+                                wrap:root.portrait ? word-wrap : no-wrap; horizontal-alignment:center;font-size:13px;font-weight:600;}
+                            if card.tile.note!="": Hint {y:box.y + box.height + (root.portrait ? 42px : 25px);width:parent.width - 4px;height:17px;horizontal-alignment:center;text:card.tile.note;font-size:11px;}
                         }
-                        Label {y: box.y + box.height + 3px;width:parent.width - 10px;height:root.portrait ? 39px : 22px;text:tile.title;
-                            wrap:root.portrait ? word-wrap : no-wrap; horizontal-alignment:center;font-size:13px;font-weight:600;}
-                        if tile.note!="": Hint {y:box.y + box.height + (root.portrait ? 42px : 25px);width:parent.width - 4px;height:17px;horizontal-alignment:center;text:tile.note;font-size:11px;}
                     }
                 }
                 if !root.purchases && !root.loading && root.count>0: Rectangle {
                     y:parent.height - 38px;height:38px;
-                    Hint {x:0;width:parent.width - 224px;text:root.hovered-title!="" ? root.hovered-title : root.count==1 ? "1 result" : root.count + " results";}
-                    Action {x:parent.width - 210px;width:44px; height:36px;description:"Previous page";symbol:@image-url("../assets/left.svg");enabled:root.page>0;clicked=>{root.change-page(-1);}}
-                    Label {x:parent.width - 166px;width:122px;text:(root.page + 1) + "  /  " + root.pages;horizontal-alignment:center;}
-                    Action {x:parent.width - 44px;width:44px;height:36px;description:"Next page";symbol:@image-url("../assets/right.svg");enabled:root.page+1<root.pages;clicked=>{root.change-page(1);}}
+                    Hint {x:0;width:parent.width;text:root.hovered-title!="" ? root.hovered-title : root.count==1 ? "1 result" : root.count + " results";}
                 }
             }
             if root.screen==8: Rectangle {
@@ -286,9 +310,10 @@ export component AppWindow inherits Window {
                 Panel {
                     y:276px;height:174px;
                     Label {x:22px;y:16px;height:30px;font-weight:600;font-size:17px;text:"Will there be more updates?";}
-                    Hint {x:22px;y:52px;height:70px;vertical-alignment:top;width:parent.width - 322px;wrap:word-wrap;
-                        text:"MManoah’s original project is no longer maintained. Features in this fork depend on your League client version.";}
-                    Hint {x:22px;y:119px;height:42px;width:parent.width - 322px;wrap:word-wrap;text:"Independent project. Unaffiliated with Riot Games.";}
+                    Hint {x:22px;y:52px;height:62px;vertical-alignment:top;width:parent.width - 322px;wrap:word-wrap;
+                        text:"Home checks Daves26’s stable GitHub releases. To download a version, choose Releases. Based on MManoah’s original project.";}
+                    Hint {x:22px;y:112px;height:18px;width:parent.width - 322px;wrap:word-wrap;font-size:12px;text:"Independent project. Unaffiliated with Riot Games.";}
+                    Action {x:22px;y:132px;width:148px;height:36px;label:"Original channel";symbol:@image-url("../assets/youtube.svg");clicked=>{root.link(1);}}
                     AboutSlint { x:parent.width - 294px; width:280px; height:116px; }
                 }
             }

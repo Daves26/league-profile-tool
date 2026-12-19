@@ -2334,6 +2334,7 @@ dependencies = [
  "image",
  "notify",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "slint",

@@ -34,7 +34,10 @@ class Fixture(BaseHTTPRequestHandler):
         if self.path == "/lol-champions/v1/inventories/7/champions":
             return self.respond(200, [{"name": "Ahri", "alias": "", "ownership":{"owned":True},
                 "purchased": 1234567890000, "skins":[
-                {"name":"Zeta", "id":103001, "ownership":{"owned":True,"rental":{"purchaseDate":1234567891000}}}
+                {"name":"Zeta", "id":103001, "chromas":[{"id":103008}],
+                 "ownership":{"owned":True,"rental":{"purchaseDate":1234567891000}}},
+                {"name":"Zeta (Amethyst)", "id":103008,
+                 "ownership":{"owned":True,"rental":{"purchaseDate":1234567892000}}}
             ]}])
         if self.path == "/test":
             return self.respond(200, {"result": "ok"})

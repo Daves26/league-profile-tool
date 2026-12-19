@@ -152,8 +152,9 @@ pub fn monitor(ui: slint::Weak<crate::AppWindow>) {
 
 pub fn website(index: i32) -> Result<()> {
     let url = match index {
-        0 => "https://github.com/MManoah/league-profile-tool",
+        0 => crate::updates::PROJECT,
         1 => "https://www.youtube.com/c/mmanoah",
+        2 => crate::updates::RELEASES,
         _ => return Err("Unknown link.".into()),
     };
     let wide: Vec<_> = url.encode_utf16().chain([0]).collect();

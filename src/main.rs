@@ -4,14 +4,16 @@ mod catalog;
 mod desktop;
 mod images;
 mod lcu;
+mod updates;
 #[cfg(test)]
 mod preview;
+mod skin_rows;
 slint::include_modules!();
 
 use catalog::Entry;
 use images::{CHIBIS, Images};
 use lcu::{Call, Local, Owned, Purchase};
-use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 use std::{
     cell::{Cell, RefCell},
     path::PathBuf,
@@ -49,12 +51,12 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 struct Gallery {
     entries: Vec<Entry>,
     filtered: Vec<usize>,
-    page: usize,
+    scroll_y: f32,
     query: String,
 }
 impl Gallery {
     fn filter(&mut self, q: &str) {
-        self.page = 0;
+        self.scroll_y = 0.;
         self.query = q.into();
         let term = q.trim().trim_start_matches('#').to_lowercase();
         self.filtered = self
@@ -70,12 +72,8 @@ impl Gallery {
             self.filtered.swap(0, pos);
         }
     }
-    fn visible(&self, limit: usize) -> impl Iterator<Item = &Entry> {
-        self.filtered
-            .iter()
-            .skip(self.page * limit)
-            .take(limit)
-            .map(|i| &self.entries[*i])
+    fn item(&self, index: usize) -> Option<&Entry> {
+        self.filtered.get(index).and_then(|i| self.entries.get(*i))
     }
 }
 
@@ -88,6 +86,7 @@ struct Controller {
     order: Cell<(bool, bool)>,
     pending: Cell<u64>,
     images: Images,
+    window: Cell<(usize, usize)>,
     notice: Timer,
     typing: Timer,
 }
@@ -156,11 +155,14 @@ impl Controller {
     fn cancel(&self) {
         self.pending.set(self.pending.get() + 1);
         self.typing.stop();
+        self.gallery.borrow_mut().scroll_y = self.ui().get_gallery_y();
         self.images.cancel();
+        self.window.set((0, 0));
         let ui = self.ui();
         ui.set_loading(false);
         ui.set_tiles(ModelRc::default());
         ui.set_count(0);
+        ui.set_gallery_y(0.);
     }
     fn navigate(self: &Rc<Self>, screen: i32) {
         self.cancel();
@@ -257,7 +259,6 @@ impl Controller {
         );
     }
     fn show_history(self: &Rc<Self>) {
-        let epoch = self.pending.get();
         let entries = self
             .history
             .borrow()
@@ -279,7 +280,11 @@ impl Controller {
             })
             .collect();
         self.set_entries(entries);
+        self.history_portraits();
+    }
+    fn history_portraits(self: &Rc<Self>) {
         // Inventory and dates remain usable without an Internet connection.
+        let epoch = self.pending.get();
         let ctl = self.clone();
         background(catalog::version, move |result| {
             if ctl.pending.get() != epoch || ctl.ui.upgrade().is_none() {
@@ -289,6 +294,7 @@ impl Controller {
                 for entry in &mut ctl.gallery.borrow_mut().entries {
                     entry.url = Entry::portrait(&entry.alias, &v)
                 }
+                ctl.gallery.borrow_mut().scroll_y = ctl.ui().get_gallery_y();
                 ctl.draw()
             }
         });
@@ -302,29 +308,16 @@ impl Controller {
         self.gallery.replace(gallery);
         self.draw();
     }
-    fn limit(&self) -> usize {
-        if self.ui().get_screen() == BACKGROUND && self.previous.borrow().is_some() {
-            5
-        } else {
-            12
-        }
-    }
     fn draw(&self) {
         self.images.cancel();
+        self.window.set((0, 0));
         let ui = self.ui();
         let g = self.gallery.borrow();
-        let limit = self.limit();
-        let count = g.filtered.len();
-        let local = ui.get_screen() == CHIBI;
-        let tiles = g
-            .visible(limit)
-            .enumerate()
-            .map(|(index, e)| {
-                if ui.get_screen() == ICONS {
-                    self.images.enqueue(index, &catalog::icon_url(e.id), None);
-                } else {
-                    self.images.enqueue(index, &e.url, local.then_some(e.id));
-                }
+        let tiles: Vec<_> = g
+            .filtered
+            .iter()
+            .map(|&i| {
+                let e = &g.entries[i];
                 Tile {
                     title: e.name.as_str().into(),
                     note: e.note.as_str().into(),
@@ -332,7 +325,9 @@ impl Controller {
                 }
             })
             .collect();
+        ui.set_count(tiles.len() as i32);
         ui.set_tiles(model(tiles));
+        ui.set_gallery_y(g.scroll_y);
         ui.set_empty_text(
             if g.entries.is_empty() {
                 "This collection is empty."
@@ -341,30 +336,57 @@ impl Controller {
             }
             .into(),
         );
-        ui.set_page(g.page as i32);
-        ui.set_pages(count.div_ceil(limit) as i32);
-        ui.set_count(count as i32);
+        // A same-sized result set may not change the scroll view's geometry.
+        ui.set_gallery_revision(ui.get_gallery_revision().wrapping_add(1));
     }
-    fn turn(&self, delta: i32) {
-        let limit = self.limit();
-        {
-            let mut g = self.gallery.borrow_mut();
-            let last = g.filtered.len().div_ceil(limit).saturating_sub(1);
-            g.page = g.page.saturating_add_signed(delta as isize).min(last);
+    fn load_window(&self, visible_first: i32, visible_end: i32, columns: i32) {
+        let ui = self.ui();
+        let g = self.gallery.borrow();
+        let count = g.filtered.len();
+        let visible_first = (visible_first.max(0) as usize).min(count);
+        let visible_end = (visible_end.max(0) as usize).clamp(visible_first, count);
+        let columns = columns.max(0) as usize;
+        let first = visible_first.saturating_sub(columns);
+        let end = (visible_end + columns).min(count);
+        let (old_first, old_end) = self.window.replace((first, end));
+        if (first, end) == (old_first, old_end) {
+            return;
         }
-        self.draw();
+        let tiles = ui.get_tiles();
+        // Only visible rows and a one-row buffer retain decoded thumbnails.
+        for i in old_first..old_end {
+            if !(first..end).contains(&i)
+                && let Some(mut t) = tiles.row_data(i)
+            {
+                t.photo = Default::default();
+                t.failed = false;
+                tiles.set_row_data(i, t);
+            }
+        }
+        let screen = ui.get_screen();
+        let jobs = (first..end)
+            .filter(|i| !(old_first..old_end).contains(i))
+            .filter_map(|i| {
+                let e = g.item(i)?;
+                Some((
+                    i,
+                    if screen == ICONS {
+                        catalog::icon_url(e.id)
+                    } else {
+                        e.url.clone()
+                    },
+                    (screen == CHIBI).then_some(e.id),
+                ))
+            });
+        self.images
+            .schedule(first..end, visible_first..visible_end, jobs);
     }
     fn choose(self: &Rc<Self>, index: i32) {
         let ui = self.ui();
         if ui.get_loading() || self.typing.running() {
             return;
         }
-        let item = self
-            .gallery
-            .borrow()
-            .visible(self.limit())
-            .nth(index as usize)
-            .cloned();
+        let item = self.gallery.borrow().item(index as usize).cloned();
         let Some(e) = item else { return };
         match ui.get_screen() {
             CHIBI => self.call(Call::chibi(e.id), "Profile icon updated.", false),
@@ -424,10 +446,9 @@ impl Controller {
             let needs_portraits =
                 ui.get_screen() == HISTORY && g.entries.first().is_some_and(|e| e.url.is_empty());
             self.gallery.replace(g);
+            self.draw();
             if needs_portraits {
-                self.show_history()
-            } else {
-                self.draw()
+                self.history_portraits()
             }
         }
     }
@@ -445,6 +466,7 @@ fn bind(ui: &AppWindow) -> Rc<Controller> {
         notice: Timer::default(),
         typing: Timer::default(),
         images: Images::start(ui.as_weak()),
+        window: Cell::new((0, 0)),
     });
     macro_rules! handler {
         ($callback:ident,$ctrl:ident,($($arg:ident),*),$body:expr) => {{
@@ -464,7 +486,12 @@ fn bind(ui: &AppWindow) -> Rc<Controller> {
     );
     handler!(on_refresh, c, (), c.fetch(None));
     handler!(on_back, c, (), c.back());
-    handler!(on_change_page, c, (step), c.turn(step));
+    handler!(
+        on_load_window,
+        c,
+        (first, end, cols),
+        c.load_window(first, end, cols)
+    );
     handler!(on_sort, c, (date), c.sort(date));
     handler!(on_select_item, c, (index), c.choose(index));
     handler!(on_clear_history, c, (), {
@@ -532,9 +559,15 @@ fn main() -> std::result::Result<(), slint::PlatformError> {
     let weak = ui.as_weak();
     ui.show()?;
     desktop::monitor(weak.clone());
-    background(catalog::upstream, move |v| {
+    background(updates::check, move |result| {
         if let Some(ui) = weak.upgrade() {
-            ui.set_original(v.unwrap_or_else(|_| "Offline".into()).into())
+            let (label, newer) = match result {
+                Ok(Some(release)) => (release.version, release.newer),
+                Ok(None) => ("No public release".into(), false),
+                Err(_) => ("Unavailable".into(), false),
+            };
+            ui.set_latest_release(label.into());
+            ui.set_update_available(newer);
         }
     });
     slint::run_event_loop()
@@ -544,7 +577,7 @@ fn main() -> std::result::Result<(), slint::PlatformError> {
 mod tests {
     use super::*;
     #[test]
-    fn entry_search_and_paging() {
+    fn entry_search_and_absolute_indices() {
         let mut g = Gallery::default();
         for id in 0..31 {
             g.entries.push(Entry::new(
@@ -556,12 +589,14 @@ mod tests {
             ));
         }
         g.filter("ICON");
-        g.page = 2;
-        assert_eq!(g.visible(12).count(), 7);
+        assert_eq!(g.filtered.len(), 31);
+        assert_eq!(g.item(30).unwrap().id, 30);
+        assert!(g.item(31).is_none());
+        g.scroll_y = -450.;
         g.filter("#3");
-        assert_eq!(g.page, 0);
-        assert_eq!(g.visible(12).next().unwrap().id, 3);
+        assert_eq!(g.scroll_y, 0.);
+        assert_eq!(g.item(0).unwrap().id, 3);
         g.filter("xxxx");
-        assert_eq!(g.visible(12).count(), 0);
+        assert!(g.item(0).is_none());
     }
 }

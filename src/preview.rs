@@ -69,7 +69,7 @@ fn render_screens() {
     let app = AppWindow::new().unwrap();
     let ctl = bind(&app);
     app.set_version(env!("CARGO_PKG_VERSION").into());
-    app.set_original("V.2.4.9".into());
+    app.set_latest_release(env!("CARGO_PKG_VERSION").into());
     app.set_directory(r"C:\Riot Games\League of Legends".into());
     app.show().unwrap();
     // Exercise the banner at both extremes of the resizable window.
@@ -83,17 +83,37 @@ fn render_screens() {
             app.set_screen(page);
             if page == CHIBI {
                 app.invoke_navigate(CHIBI);
+                snapshot(&app, w, h, page);
                 pump(&rx, || {
-                    app.get_tiles().iter().all(|t| t.photo.size().width > 0)
+                    app.get_tiles().row_data(0).unwrap().photo.size().width > 0
                 });
-                assert_eq!(app.get_tiles().row_count(), 12);
-                assert_eq!(app.get_pages(), 3);
+                assert_eq!(app.get_count(), CHIBIS.len() as i32);
+                assert_eq!(app.get_tiles().row_data(29).unwrap().photo.size().width, 0);
             }
             snapshot(&app, w, h, page);
             if page == CHIBI {
-                app.invoke_change_page(2);
-                assert_eq!(app.get_tiles().row_count(), 6);
-                app.invoke_change_page(-2);
+                // Scroll the actual UI, not a pagination or data-controller callback.
+                let wheel = |delta_y| {
+                    app.window()
+                        .dispatch_event(platform::WindowEvent::PointerScrolled {
+                            position: slint::LogicalPosition::new(470., 360.),
+                            delta_x: 0.,
+                            delta_y,
+                        });
+                    snapshot(&app, w, h, page);
+                };
+                wheel(-2400.);
+                pump(&rx, || {
+                    app.get_tiles().row_data(29).unwrap().photo.size().width > 0
+                });
+                assert!(app.get_gallery_y() < 0.);
+                assert_eq!(app.get_tiles().row_data(0).unwrap().photo.size().width, 0);
+                assert_eq!(app.get_tiles().row_data(29).unwrap().title, "#78");
+                wheel(2400.);
+                pump(&rx, || {
+                    app.get_tiles().row_data(0).unwrap().photo.size().width > 0
+                });
+                assert_eq!(app.get_gallery_y(), 0.);
                 assert_eq!(app.get_tiles().row_data(0).unwrap().title, "#29");
                 app.invoke_navigate(0);
             }
@@ -112,6 +132,14 @@ fn render_screens() {
     };
     click(89., 104.);
     assert_eq!(app.get_screen(), 0);
+    // Verify the actual Home actions without launching a browser or contacting League.
+    let link = Rc::new(Cell::new(-1));
+    let captured = link.clone();
+    app.on_link(move |index| captured.set(index));
+    click(713., 568.);
+    assert_eq!(link.get(), 0);
+    click(834., 568.);
+    assert_eq!(link.get(), 2);
     click(351., 258.);
     assert_eq!(app.get_screen(), 1);
     click(92., 526.);
@@ -204,5 +232,61 @@ fn render_screens() {
         pump(&rx, || !app.get_busy());
         assert!(app.get_failure() && app.get_response().contains("Bad input"));
     }
+    // A catalog larger than the live icon catalog. Use embedded chibis only:
+    // no League connection, remote images or profile changes.
+    app.invoke_navigate(CHIBI);
+    let entries = (0..10_000)
+        .map(|i| {
+            Entry::new(
+                format!("Item {i}"),
+                String::new(),
+                CHIBIS[i % CHIBIS.len()],
+                String::new(),
+                String::new(),
+            )
+        })
+        .collect();
+    ctl.set_entries(entries);
+    snapshot(&app, 940, 628, 13);
+    pump(&rx, || {
+        app.get_tiles().row_data(0).unwrap().photo.size().width > 0
+    });
+    assert_eq!(app.get_count(), 10_000);
+    assert!(ctl.window.get().1 <= 30);
+    assert_eq!(
+        app.get_tiles().row_data(9999).unwrap().photo.size().width,
+        0
+    );
+    app.window()
+        .dispatch_event(platform::WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(470., 360.),
+            delta_x: 0.,
+            delta_y: -4_000_000.,
+        });
+    snapshot(&app, 940, 628, 14);
+    pump(&rx, || {
+        app.get_tiles().row_data(9999).unwrap().photo.size().width > 0
+    });
+    let (start, end) = ctl.window.get();
+    assert_eq!(end, 10_000);
+    assert!(end - start <= 30);
+    assert!(
+        app.get_tiles()
+            .iter()
+            .filter(|t| t.photo.size().width > 0)
+            .count()
+            <= end - start
+    );
+    assert_eq!(app.get_tiles().row_data(0).unwrap().photo.size().width, 0);
+    let clicked = Rc::new(Cell::new(None));
+    let checked = clicked.clone();
+    app.on_select_item(move |i| checked.set(Some(i)));
+    click(625., 502.);
+    assert_eq!(clicked.get(), Some(9999)); // Absolute, not index within recycled tiles.
+    app.set_query("Item 9999".into());
+    app.invoke_search("Item 9999".into());
+    pump(&rx, || app.get_count() == 1);
+    assert_eq!(app.get_gallery_y(), 0.);
+    assert_eq!(app.get_tiles().row_data(0).unwrap().title, "Item 9999");
     app.hide().unwrap();
 }

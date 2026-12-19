@@ -2,9 +2,9 @@
 
 Customize your League of Legends profile and look up your purchase history on **Windows x64**. This native fork of [MManoah’s League Profile Tool](https://github.com/MManoah/league-profile-tool) brings all ten original sections to Rust and Slint.
 
-**[Download version 3.0.1 for Windows x64](https://github.com/Daves26/league-profile-tool/releases/download/v3.0.1/League-Profile-Tool-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/Daves26/league-profile-tool/releases/tag/v3.0.1)
+**[Download version 3.0.2 for Windows x64](https://github.com/Daves26/league-profile-tool/releases/download/v3.0.2/League-Profile-Tool-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/Daves26/league-profile-tool/releases/tag/v3.0.2)
 
-![Home screen with Ahri and shortcuts to icons, profile backgrounds and chat rank](https://raw.githubusercontent.com/Daves26/league-profile-tool/v3.0.1/docs/home.png)
+![Home screen with Ahri and shortcuts to icons, profile backgrounds and chat rank](https://raw.githubusercontent.com/Daves26/league-profile-tool/v3.0.2/docs/home.png)
 
 ## Getting started
 
@@ -51,7 +51,7 @@ cargo test --locked public_catalogs -- --ignored --nocapture
 
 The packaging script statically links the C runtime, creates the `portable` folder, collects third-party notices and generates `League-Profile-Tool-x64.zip` and its `.sha256` file. The archive always includes a default client configuration.
 
-The catalog test needs internet access on its first run. Run `python tests/mock_lcu.py` with Python 3 and OpenSSL to exercise the interface against a local HTTPS fixture. To measure the release build, run `.\tests\measure.ps1 -Seconds 32`. The script approximates startup time with WaitForInputIdle and reports CPU usage across all logical processors.
+The catalog test needs internet access on its first run. Run `python tests/mock_lcu.py` with Python 3 and OpenSSL to exercise the interface against a local HTTPS fixture. Set `$env:LPT_PUBLIC_CATALOGS = '1'` before running the fixture to also click Ahri in the public catalog and verify that her skins open. To measure the release build, run `.\tests\measure.ps1 -Seconds 32`. The script approximates startup time with WaitForInputIdle and reports CPU usage across all logical processors.
 
 ## Credits
 

@@ -236,6 +236,7 @@ export component AppWindow inherits Window {
                         border-color:self.hover ? #b59ffc : #303141;
                         background:self.down ? #3b3057 : self.hover ? #282639 : #1a1b27;
                         description:tile.title; enabled: !root.busy;
+                        clicked => { root.select-item(i); }
                         changed hover => {
                             if self.hover {root.hovered-title = tile.title;}
                             else if root.hovered-title == tile.title {root.hovered-title = "";}

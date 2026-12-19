@@ -100,6 +100,8 @@ fn render_screens() {
         }
     }
     let click = |x, y| {
+        platform::update_timers_and_animations();
+        app.window().take_snapshot().unwrap();
         let position = slint::LogicalPosition::new(x, y);
         let button = platform::PointerEventButton::Left;
         app.window()
@@ -131,7 +133,7 @@ fn render_screens() {
         app.invoke_submit();
         check();
         app.invoke_navigate(CHIBI);
-        app.invoke_select_item(0);
+        click(300., 260.);
         check();
         app.set_screen(0);
         ctl.set_entries(vec![Entry::new(
@@ -142,8 +144,24 @@ fn render_screens() {
             String::new(),
         )]);
         app.set_screen(ICONS);
-        app.invoke_select_item(0);
+        click(300., 260.);
         check();
+        if std::env::var_os("LPT_PUBLIC_CATALOGS").is_some() {
+            app.invoke_navigate(BACKGROUND);
+            pump(&rx, || !app.get_loading());
+            let index = app
+                .get_tiles()
+                .iter()
+                .position(|t| t.title == "Ahri")
+                .unwrap();
+            click(309. + 111. * index as f32, 260.);
+            pump(&rx, || !app.get_loading());
+            assert_eq!(app.get_detail(), "Ahri");
+            assert_eq!(app.get_tiles().row_data(0).unwrap().note, "#103000");
+            snapshot(&app, 940, 628, 12);
+            click(300., 140.);
+            assert_eq!(app.get_detail(), "");
+        }
         app.set_screen(BACKGROUND);
         app.set_detail("Ahri".into());
         ctl.set_entries(vec![Entry::new(
@@ -153,7 +171,7 @@ fn render_screens() {
             String::new(),
             String::new(),
         )]);
-        app.invoke_select_item(0);
+        click(310., 300.);
         check();
         app.invoke_navigate(5);
         app.invoke_save_rank("RANKED_TFT".into(), "GOLD".into(), "I".into());
@@ -165,7 +183,7 @@ fn render_screens() {
         app.invoke_refresh();
         pump(&rx, || !app.get_loading());
         assert_eq!(app.get_count(), 1, "{}", app.get_message());
-        app.invoke_select_item(0);
+        click(300., 260.);
         assert_eq!(app.get_rows().row_count(), 2);
         app.invoke_sort(true);
         assert_eq!(app.get_rows().row_data(0).unwrap().name, "Zeta");

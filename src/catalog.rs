@@ -134,13 +134,13 @@ fn cached<T>(url: &str, ttl: u64, decode: impl Fn(&[u8]) -> Result<T>) -> Result
             .get(url)
             .send()
             .and_then(|r| r.error_for_status())
-            .map_err(|e| format!("No se pudo descargar el recurso. {}", e.without_url()))?;
+            .map_err(|e| format!("Download failed. {}", e.without_url()))?;
         let mut bytes = Vec::new();
         res.take(12 * 1024 * 1024 + 1)
             .read_to_end(&mut bytes)
-            .map_err(|_| "Descarga interrumpida.")?;
+            .map_err(|_| "Download interrupted.")?;
         if bytes.len() > 12 * 1024 * 1024 {
-            return Err("Recurso demasiado grande.".into());
+            return Err("Resource too large.".into());
         }
         let item = decode(&bytes)?;
         save_cache(&path, &bytes);
@@ -150,32 +150,32 @@ fn cached<T>(url: &str, ttl: u64, decode: impl Fn(&[u8]) -> Result<T>) -> Result
 }
 fn json(url: &str, ttl: u64) -> Result<Value> {
     cached(url, ttl, |b| {
-        serde_json::from_slice(b).map_err(|_| "Catálogo no válido.".into())
+        serde_json::from_slice(b).map_err(|_| "Invalid catalog.".into())
     })
 }
 pub fn upstream() -> Result<String> {
     json(VERSION, 6 * 3600)?["version"]
         .as_str()
         .map(String::from)
-        .ok_or_else(|| "Sin versión".into())
+        .ok_or_else(|| "Unavailable".into())
 }
 pub fn version() -> Result<String> {
     let data = json(&format!("{DRAGON}/api/versions.json"), 6 * 3600)?;
     data[0]
         .as_str()
         .map(String::from)
-        .ok_or_else(|| "No hay versión de Data Dragon.".into())
+        .ok_or_else(|| "Data Dragon version unavailable.".into())
 }
 pub fn champions() -> Result<Vec<Entry>> {
     let v = version()?;
     let data = json(
-        &format!("{DRAGON}/cdn/{v}/data/es_ES/champion.json"),
+        &format!("{DRAGON}/cdn/{v}/data/en_US/champion.json"),
         30 * DAY,
     )?;
     let mut entries = Vec::new();
     for (alias, c) in data["data"]
         .as_object()
-        .ok_or("Lista de campeones no disponible.")?
+        .ok_or("Champion list unavailable.")?
     {
         let name = c["name"].as_str().unwrap_or(alias).to_owned();
         entries.push(Entry::new(
@@ -192,12 +192,12 @@ pub fn champions() -> Result<Vec<Entry>> {
 pub fn skins(alias: &str) -> Result<Vec<Entry>> {
     let v = version()?;
     let data = json(
-        &format!("{DRAGON}/cdn/{v}/data/es_ES/champion/{alias}.json"),
+        &format!("{DRAGON}/cdn/{v}/data/en_US/champion/{alias}.json"),
         30 * DAY,
     )?;
     let c = &data["data"][alias];
     let mut entries = vec![];
-    for skin in c["skins"].as_array().ok_or("No se encontraron aspectos.")? {
+    for skin in c["skins"].as_array().ok_or("No skins found.")? {
         let Some(id) = skin["id"].as_str().and_then(|s| s.parse().ok()) else {
             continue;
         };
@@ -228,14 +228,14 @@ pub fn icons() -> Result<Vec<Entry>> {
         title: Option<String>,
     }
     let data: Vec<Icon> = cached(&format!("{COMMUNITY}/summoner-icons.json"), DAY, |bytes| {
-        serde_json::from_slice(bytes).map_err(|_| "No se encontró el catálogo de iconos.".into())
+        serde_json::from_slice(bytes).map_err(|_| "Icon catalog not found.".into())
     })?;
     let mut entries = Vec::with_capacity(data.len());
     for Icon { id, title } in data {
         if id >= 0 {
             let name = title
                 .filter(|t| !t.is_empty())
-                .unwrap_or_else(|| "Icono".into());
+                .unwrap_or_else(|| "Icon".into());
             entries.push(Entry::new(
                 name,
                 format!("#{id}"),
@@ -261,7 +261,7 @@ pub fn thumbnail(buf: &[u8]) -> Result<image::RgbaImage> {
     limits.max_image_height = Some(3200);
     limits.max_alloc = Some(48 * 1024 * 1024);
     decoder.limits(limits);
-    let img = decoder.decode().map_err(|_| "Imagen no disponible.")?;
+    let img = decoder.decode().map_err(|_| "Image unavailable.")?;
     let img = if img.width() > 192 || img.height() > 360 {
         img.thumbnail(192, 360)
     } else {
@@ -276,7 +276,7 @@ pub fn picture(url: &str) -> Result<image::RgbaImage> {
 mod tests {
     use super::*;
     #[test]
-    #[ignore = "Descarga solo recursos públicos de los catálogos"]
+    #[ignore = "Downloads public catalog resources only"]
     fn public_catalogs() {
         println!("Upstream {:?}", upstream());
         let champs = champions().unwrap();
@@ -286,7 +286,7 @@ mod tests {
         picture(&backgrounds[0].url).unwrap();
         let entries = icons().unwrap();
         println!(
-            "{} campeones, {} aspectos, {} iconos",
+            "{} champions, {} skins, {} icons",
             champs.len(),
             backgrounds.len(),
             entries.len()

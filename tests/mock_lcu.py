@@ -61,7 +61,7 @@ def run():
                 cwd=HERE,env={**os.environ, "LPT_FIXTURE":work},check=True)
         finally:
             server.shutdown()
-        assert ("PUT", CHAT, {"statusMessage":"Estado de prueba"}) in seen
+        assert ("PUT", CHAT, {"statusMessage":"Test status"}) in seen
         assert ("PUT", ME+"/icon", {"profileIconId":29}) in seen
         assert any(p == CHAT and b.get("lol",{}).get("rankedLeagueTier")=="GOLD" for _,p,b in seen)
         assert any(p == "/lol-lobby/v2/lobby" and b["customGameLobby"]["lobbyName"]=="Practice Tool" for _,p,b in seen)

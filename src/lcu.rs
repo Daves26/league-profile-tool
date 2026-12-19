@@ -13,7 +13,7 @@ pub struct Session {
 }
 impl Session {
     fn parse(text: &str) -> Result<Self> {
-        let invalid = "El archivo de sesión de League aún no está listo.";
+        let invalid = "The League session file is not ready yet.";
         let parts: Vec<_> = text.trim().split(':').collect();
         if parts.len() != 5
             || parts[4] != "https"
@@ -31,7 +31,7 @@ impl Session {
 
     pub fn load(dir: &Path) -> Result<Self> {
         let text = fs::read_to_string(dir.join("lockfile"))
-            .map_err(|_| "Abre el cliente de League of Legends y revisa su carpeta en Ayuda.")?;
+            .map_err(|_| "Open League of Legends and check the client folder in Help & credits.")?;
         Self::parse(&text)
     }
 }
@@ -50,15 +50,15 @@ impl Call {
                 .chars()
                 .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '\\' | '#'))
         {
-            return Err("Usa una ruta local que empiece por / y no contenga espacios.".into());
+            return Err("Enter a local path starting with / and containing no spaces.".into());
         }
         if !matches!(method, "GET" | "POST" | "PUT" | "PATCH" | "DELETE") {
-            return Err("Método inválido.".into());
+            return Err("Invalid method.".into());
         }
         let body = if text.trim().is_empty() {
             None
         } else {
-            Some(serde_json::from_str(text).map_err(|e| format!("JSON inválido · {e}"))?)
+            Some(serde_json::from_str(text).map_err(|e| format!("Invalid JSON · {e}"))?)
         };
         Ok(Self {
             method: method.parse().unwrap(),
@@ -148,9 +148,9 @@ impl Local {
         }
         let response = req.send().map_err(|e| {
             if e.is_timeout() {
-                "El cliente tardó demasiado en responder."
+                "The client timed out."
             } else {
-                "No se pudo conectar con League. Comprueba que hayas iniciado sesión."
+                "Could not connect to League. Make sure you are signed in."
             }
         })?;
         let code = response.status().as_u16();
@@ -158,9 +158,9 @@ impl Local {
         response
             .take(32 * 1024 * 1024 + 1)
             .read_to_string(&mut text)
-            .map_err(|_| "Respuesta ilegible del cliente.")?;
+            .map_err(|_| "Could not read the client response.")?;
         if text.len() > 32 * 1024 * 1024 {
-            return Err("La respuesta supera los 32 MiB.".into());
+            return Err("The response exceeds 32 MiB.".into());
         }
         Ok((code, text))
     }
@@ -170,7 +170,7 @@ impl Local {
             return Err(format!(
                 "HTTP {status} · {}",
                 if text.is_empty() {
-                    "Solicitud rechazada por el cliente."
+                    "The client rejected the request."
                 } else {
                     &text
                 }
@@ -181,7 +181,7 @@ impl Local {
     pub fn formatted(&self, c: Call) -> Result<(u16, String)> {
         let (status, text) = self.send(c)?;
         let formatted = if text.trim().is_empty() {
-            format!("HTTP {status} · Sin contenido")
+            format!("HTTP {status} · No content")
         } else if let Ok(value) = serde_json::from_str::<Value>(&text) {
             serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?
         } else {
@@ -191,13 +191,13 @@ impl Local {
     }
     fn get(&self, path: &str) -> Result<Value> {
         let response = self.execute(Call::custom("GET", path, "")?)?;
-        serde_json::from_str(&response).map_err(|_| "League no devolvió JSON válido.".into())
+        serde_json::from_str(&response).map_err(|_| "League returned invalid JSON.".into())
     }
     pub fn history(&self) -> Result<Vec<Owned>> {
         let user = self.get(ME)?;
         let id = user["summonerId"]
             .as_u64()
-            .ok_or("Inicia sesión en League para consultar tus compras.")?;
+            .ok_or("Sign in to League to view your purchases.")?;
         let data = self.get(&format!("/lol-champions/v1/inventories/{id}/champions"))?;
         inventory(&data)
     }
@@ -215,10 +215,10 @@ impl Purchase {
             .flatten()
             .map(|d| {
                 d.with_timezone(&LocalTime)
-                    .format("%d/%m/%Y  %H:%M")
+                    .format("%Y-%m-%d  %H:%M")
                     .to_string()
             })
-            .unwrap_or_else(|| "Sin fecha".into())
+            .unwrap_or_else(|| "Unknown date".into())
     }
 }
 #[derive(Clone, Debug)]
@@ -242,14 +242,14 @@ fn purchased(item: &Value) -> Purchase {
         name: item["name"]
             .as_str()
             .or_else(|| item["alias"].as_str())
-            .unwrap_or("Sin nombre")
+            .unwrap_or("Unnamed")
             .into(),
         time,
     }
 }
 fn inventory(data: &Value) -> Result<Vec<Owned>> {
     let mut out = Vec::new();
-    for c in data.as_array().ok_or("No se encontró el inventario.")? {
+    for c in data.as_array().ok_or("Inventory not found.")? {
         if c["ownership"]["owned"] != true {
             continue;
         }
@@ -320,8 +320,8 @@ mod tests {
         assert_eq!(Call::chibi(50).body.unwrap(), json!({"profileIconId":50}));
         assert_eq!(Call::icon(50).body.unwrap(), json!({"icon":50}));
         assert_eq!(
-            Call::status("Hola\n¡sí!").body.unwrap(),
-            json!({"statusMessage":"Hola\n¡sí!"})
+            Call::status("Hello\nWelcome!").body.unwrap(),
+            json!({"statusMessage":"Hello\nWelcome!"})
         );
         assert_eq!(
             Call::rank("RANKED_TFT", "GOLD", "II").body.unwrap()["lol"]["rankedLeagueDivision"],

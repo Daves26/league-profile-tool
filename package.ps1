@@ -13,7 +13,7 @@ try {
             $flags += "--remap-path-prefix=$PSScriptRoot=/src"
             $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
             cargo rustc --release --locked -- -C target-feature=+crt-static
-            if ($LASTEXITCODE) { throw "Error de compilación" }
+            if ($LASTEXITCODE) { throw "Build failed" }
         } finally {
             $env:CARGO_ENCODED_RUSTFLAGS = $originalFlags
         }
@@ -30,11 +30,11 @@ try {
     }
     # Gather attribution from locally cached runtime packages only.
     $used = cargo tree --offline --locked --edges normal --prefix none --format '{p}' | ForEach-Object { $_ -replace ' \(.*$','' } | Sort-Object -Unique
-    if ($LASTEXITCODE) { throw "No se pudo consultar el árbol de dependencias" }
+    if ($LASTEXITCODE) { throw "Could not read the dependency tree" }
     $meta = cargo metadata --locked --offline --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
-    if ($LASTEXITCODE) { throw "No se pudieron leer los metadatos" }
+    if ($LASTEXITCODE) { throw "Could not read package metadata" }
     $notices = [Text.StringBuilder]::new()
-    $null = $notices.AppendLine("League Profile Tool · Dependencias de terceros")
+    $null = $notices.AppendLine("League Profile Tool · Third-party dependencies")
     $seen = @{}
     foreach ($pkg in $meta.packages) {
         $id = "$($pkg.name) v$($pkg.version)"

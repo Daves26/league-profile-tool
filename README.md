@@ -1,42 +1,44 @@
 # League Profile Tool · Rust + Slint
 
-Personaliza tu perfil de League of Legends y consulta tus compras desde una aplicación de escritorio en español para **Windows x64**. Este fork de [League Profile Tool de MManoah](https://github.com/MManoah/league-profile-tool) conserva las diez secciones originales y las implementa en Rust y Slint.
+Customize your League of Legends profile and look up your purchase history on **Windows x64**. This native fork of [MManoah’s League Profile Tool](https://github.com/MManoah/league-profile-tool) brings all ten original sections to Rust and Slint.
 
-**[Descargar la versión 3.0.0 para Windows x64](https://github.com/Daves26/league-profile-tool/releases/download/v3.0.0/League-Profile-Tool-x64.zip)** · [Notas de la versión y SHA-256](https://github.com/Daves26/league-profile-tool/releases/tag/v3.0.0)
+**[Download version 3.0.1 for Windows x64](https://github.com/Daves26/league-profile-tool/releases/download/v3.0.1/League-Profile-Tool-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/Daves26/league-profile-tool/releases/tag/v3.0.1)
 
-![Pantalla de inicio con Ahri y accesos rápidos a iconos, fondo y rango de chat](https://raw.githubusercontent.com/Daves26/league-profile-tool/master/docs/inicio.png)
+![Home screen with Ahri and shortcuts to icons, profile backgrounds and chat rank](https://raw.githubusercontent.com/Daves26/league-profile-tool/v3.0.1/docs/home.png)
 
-## Uso
+## Getting started
 
-1. Descarga `League-Profile-Tool-x64.zip`, extrae la carpeta completa y abre **League Profile Tool.exe** dentro de **portable**. No necesitas instalar Rust, Node.js ni Electron.
-2. Abre League of Legends e inicia sesión. La indicación «Cliente detectado» señala que la aplicación encontró el archivo de sesión local. La disponibilidad de cada operación depende del cliente.
-3. Si sigue apareciendo «Esperando a League», abre Ayuda y créditos y revisa la carpeta. En `config/clientPath.txt` escribe la carpeta que contiene LeagueClient.exe, en una sola línea. Reinicia la herramienta.
-4. Cambia de sección en la barra lateral. Seleccionar un icono o aspecto envía el cambio inmediatamente. El fondo se elige en dos pasos, primero el campeón y después el aspecto.
+1. Download `League-Profile-Tool-x64.zip`, extract the entire archive and open **League Profile Tool.exe** in the **portable** folder. The app runs without installing Rust, Node.js or Electron.
+2. Open League of Legends and sign in. **Client detected** means the tool found the local session file. Available operations depend on the client version.
+3. If the app still says **Waiting for League**, open **Help & credits** and check the detected folder. Enter the folder containing `LeagueClient.exe` on a single line in `config/clientPath.txt`, save the file and restart the tool.
+4. Choose a section in the sidebar. Selecting an icon or skin sends the change immediately. To set a background, choose a champion first and then a skin.
 
-## Funciones
+## Features
 
-- **Inicio** muestra la versión instalada y enlaces al repositorio y al canal originales. «Última original» corresponde al proyecto de MManoah. Consulta las actualizaciones de este fork en [Releases](https://github.com/Daves26/league-profile-tool/releases).
-- **Estado** guarda texto multilínea. Para borrar el mensaje envía el campo vacío.
-- **Iconos chibi** incluye los 30 recursos locales del paquete original.
-- **Otros iconos** permite buscar por título o ID. Son cambios temporales en el chat. Los nombres proceden de CommunityDragon y pueden estar en inglés.
-- **Fondo de perfil** permite buscar campeones y escoger un aspecto. Algunas variantes del catálogo pueden carecer de miniatura.
-- **Rango de chat** cambia la apariencia de la tarjeta de chat, con cola, rango y división. No modifica los puntos de clasificación.
-- **Práctica** solicita una sala con el nombre elegido o «Practice Tool» si se deja en blanco.
-- **Mis compras** obtiene los campeones en propiedad. Selecciona uno para ver sus aspectos y pulsa las cabeceras para ordenar por nombre o fecha. Se utiliza la hora local.
-- **API local** admite GET, POST, PUT, PATCH y DELETE. Introduce solo la ruta, por ejemplo `/lol-summoner/v1/current-summoner`. El cuerpo JSON es opcional. Las solicitudes pueden modificar tu cuenta. Revisa la operación antes de enviarla.
-- **Ayuda y créditos** muestra el directorio detectado y la información del proyecto.
+- **Home** shows the installed version and links to the original project and channel. **Latest upstream** refers to MManoah’s project. Check [Releases](https://github.com/Daves26/league-profile-tool/releases) for updates to this fork.
+- **Status** supports multiple lines. Save an empty message to clear your status.
+- **Chibi icons** includes all 30 icons bundled with the original app.
+- **Custom icons** lets you search CommunityDragon by title or ID. Chat icon changes are temporary.
+- **Profile background** lets you search champions and choose a skin. Some variants may lack a preview.
+- **Chat rank** sets the queue, rank and division displayed on your chat card. It leaves your actual ranking unchanged.
+- **Practice** creates a custom lobby. Leave the name blank to use “Practice Tool”.
+- **My purchases** lists champions you own. Choose one to view its skins. Click a column header to sort by name or purchase date. Dates use local time and the YYYY-MM-DD format.
+- **Local API** supports GET, POST, PUT, PATCH and DELETE. Enter just the path, such as `/lol-summoner/v1/current-summoner`. The JSON body is optional. Review requests before sending them because they can change your account.
+- **Help & credits** shows the detected client folder and project information.
 
-## Datos y rendimiento
+## Data and performance
 
-La aplicación consulta la sesión mediante el archivo local de League y limita el transporte autenticado a HTTPS en 127.0.0.1, sin proxy ni redirecciones. La excepción para el certificado local del cliente se limita a ese transporte. Los catálogos públicos se descargan por separado desde Data Dragon y CommunityDragon. La consulta de la versión original utiliza GitHub.
+The app reads the local League session file and sends authenticated requests over HTTPS to 127.0.0.1 with proxies and redirects disabled. Only this local connection accepts the League client’s self-signed certificate. The app retrieves public catalogs separately from Data Dragon and CommunityDragon and checks the original project’s version on GitHub.
 
-El ejecutable integra la interfaz, las ilustraciones y la colección chibi. Las descargas y la decodificación se ejecutan en segundo plano. Cada página muestra hasta 12 miniaturas o 5 aspectos. Los trabajos de páginas anteriores se descartan al navegar. La caché de recursos públicos se guarda en `%LOCALAPPDATA%\LeagueProfileTool\cache-v1`. La limpieza periódica empieza a partir de 80 MiB y retira primero los archivos más antiguos. Las compras y las respuestas de la API no se guardan en esa caché.
+The executable includes the interface, artwork and chibi collection. Downloads and image decoding run in the background. Each page shows up to 12 thumbnails or five skins. Navigating away discards pending work for the previous page.
 
-El cliente puede rechazar cambios o dejar de ofrecer operaciones de la versión original. Las pruebas de integración utilizan una sesión simulada y no certifican la compatibilidad con una cuenta real.
+Public resources are cached in `%LOCALAPPDATA%\LeagueProfileTool\cache-v1`. Periodic cleanup removes the oldest files first when the cache reaches 80 MiB. The app keeps purchases and local API responses out of the disk cache.
 
-## Desarrollo
+The League client may reject changes or stop supporting operations. Integration tests use a simulated session. Compatibility with a live account depends on the installed client.
 
-Para compilar en Windows x64 usa PowerShell 7, Rust estable para `x86_64-pc-windows-msvc`, las herramientas de compilación de C++ de Visual Studio y el SDK de Windows.
+## Development
+
+Build on Windows x64 with PowerShell 7, stable Rust for `x86_64-pc-windows-msvc`, Visual Studio C++ Build Tools and the Windows SDK.
 
 ```powershell
 git clone https://github.com/Daves26/league-profile-tool.git
@@ -47,12 +49,12 @@ cargo test --locked public_catalogs -- --ignored --nocapture
 .\package.ps1
 ```
 
-El script de empaquetado integra el runtime de C, genera la carpeta `portable`, recopila avisos de terceros y crea `League-Profile-Tool-x64.zip` y su archivo `.sha256`. El ZIP siempre incluye una configuración predeterminada.
+The packaging script statically links the C runtime, creates the `portable` folder, collects third-party notices and generates `League-Profile-Tool-x64.zip` and its `.sha256` file. The archive always includes a default client configuration.
 
-La prueba de catálogos requiere Internet en el primer uso. Para ejecutar la prueba local completa con Python 3 y OpenSSL, usa `python tests/mock_lcu.py`. Para medir el proceso compilado, usa `.\tests\measure.ps1 -Seconds 32`. El tiempo de arranque se aproxima con WaitForInputIdle y la CPU se expresa como porcentaje del total de procesadores lógicos.
+The catalog test needs internet access on its first run. Run `python tests/mock_lcu.py` with Python 3 and OpenSSL to exercise the interface against a local HTTPS fixture. To measure the release build, run `.\tests\measure.ps1 -Seconds 32`. The script approximates startup time with WaitForInputIdle and reports CPU usage across all logical processors.
 
-## Créditos
+## Credits
 
-El código conserva la [licencia MIT](LICENSE) del proyecto original de MManoah. La interfaz utiliza [Slint](https://slint.dev/). La [ilustración de portada](assets/ahri-prompt.md) se creó con ImageGen para esta edición.
+The code retains the [MIT license](LICENSE) from MManoah’s original project. The interface uses [Slint](https://slint.dev/). The [Ahri banner](assets/ahri-prompt.md) was created with ImageGen for this fork.
 
-League of Legends y sus recursos gráficos pertenecen a Riot Games. Esta herramienta es independiente y no está respaldada por Riot Games.
+League of Legends and its game artwork belong to Riot Games. This independent project is not endorsed by Riot Games.

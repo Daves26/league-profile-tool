@@ -41,7 +41,7 @@ fn pump(rx: &mpsc::Receiver<Event>, done: impl Fn() -> bool) {
         platform::update_timers_and_animations();
         assert!(
             start.elapsed() < Duration::from_secs(15),
-            "Timeout esperando a la interfaz"
+            "Timed out waiting for the interface"
         );
     }
 }
@@ -116,7 +116,7 @@ fn render_screens() {
     assert_eq!(app.get_screen(), 8);
     app.set_body("{".into());
     app.invoke_api("POST".into());
-    assert!(app.get_response().starts_with("JSON inválido"));
+    assert!(app.get_response().starts_with("Invalid JSON"));
     app.set_body("".into());
     if let Ok(dir) = std::env::var("LPT_FIXTURE") {
         let lock = std::fs::read_to_string(PathBuf::from(&dir).join("lockfile")).unwrap();
@@ -127,7 +127,7 @@ fn render_screens() {
             assert!(!app.get_failure(), "{}", app.get_message());
         };
         app.invoke_navigate(1);
-        app.set_status_text("Estado de prueba".into());
+        app.set_status_text("Test status".into());
         app.invoke_submit();
         check();
         app.invoke_navigate(CHIBI);
@@ -135,7 +135,7 @@ fn render_screens() {
         check();
         app.set_screen(0);
         ctl.set_entries(vec![Entry::new(
-            "Prueba".into(),
+            "Test".into(),
             String::new(),
             11,
             String::new(),

@@ -8,7 +8,7 @@ try {
     $first = $clock.ElapsedMilliseconds
     Start-Sleep -Seconds 2
     $p.Refresh()
-    if ($p.HasExited) { throw "El programa terminó con código $($p.ExitCode)" }
+    if ($p.HasExited) { throw "The application exited with code $($p.ExitCode)" }
     $cpu = $p.TotalProcessorTime.TotalMilliseconds
     $start = $clock.Elapsed.TotalMilliseconds
     Start-Sleep -Seconds $Seconds

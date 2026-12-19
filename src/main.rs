@@ -118,7 +118,7 @@ impl Controller {
         ui.set_busy(true);
         ui.set_message("".into());
         if custom {
-            ui.set_response("Consultando…".into());
+            ui.set_response("Loading…".into());
         }
         let ctl = self.clone();
         let path = PathBuf::from(ui.get_directory().as_str());
@@ -139,7 +139,7 @@ impl Controller {
                         ui.set_response(response.into());
                         ctl.notify(
                             !(200..300).contains(&code),
-                            &format!("HTTP {code} · Respuesta del cliente"),
+                            &format!("HTTP {code} · Client response"),
                         );
                     }
                     Ok(_) => ctl.notify(false, success),
@@ -335,9 +335,9 @@ impl Controller {
         ui.set_tiles(model(tiles));
         ui.set_empty_text(
             if g.entries.is_empty() {
-                "La colección está vacía."
+                "This collection is empty."
             } else {
-                "No hay coincidencias. Prueba con otro nombre o ID."
+                "No matches. Try another name or ID."
             }
             .into(),
         );
@@ -367,14 +367,10 @@ impl Controller {
             .cloned();
         let Some(e) = item else { return };
         match ui.get_screen() {
-            CHIBI => self.call(Call::chibi(e.id), "Icono de perfil actualizado.", false),
-            ICONS => self.call(Call::icon(e.id), "Icono de chat actualizado.", false),
+            CHIBI => self.call(Call::chibi(e.id), "Profile icon updated.", false),
+            ICONS => self.call(Call::icon(e.id), "Chat icon updated.", false),
             BACKGROUND if ui.get_detail().is_empty() => self.fetch(Some(e)),
-            BACKGROUND => self.call(
-                Call::background(e.id),
-                "Fondo de perfil actualizado.",
-                false,
-            ),
+            BACKGROUND => self.call(Call::background(e.id), "Profile background updated.", false),
             HISTORY => {
                 let history = self.history.borrow();
                 let Some(champ) = history.get(e.id as usize) else {
@@ -407,8 +403,8 @@ impl Controller {
         }
         let arrow = if ascending { " ↑" } else { " ↓" };
         let ui = self.ui();
-        ui.set_sort_name(format!("Nombre{}", if date { "" } else { arrow }).into());
-        ui.set_sort_date(format!("Fecha de compra{}", if date { arrow } else { "" }).into());
+        ui.set_sort_name(format!("Name{}", if date { "" } else { arrow }).into());
+        ui.set_sort_date(format!("Purchase date{}", if date { arrow } else { "" }).into());
         ui.set_rows(model(
             dates
                 .iter()
@@ -498,12 +494,12 @@ fn bind(ui: &AppWindow) -> Rc<Controller> {
         match ui.get_screen() {
             1 => c.call(
                 Call::status(&ui.get_status_text()),
-                "Estado actualizado.",
+                "Status updated.",
                 false,
             ),
             6 => c.call(
                 Call::practice(&ui.get_lobby()),
-                "Sala de práctica creada.",
+                "Practice lobby created.",
                 false,
             ),
             _ => {}
@@ -515,7 +511,7 @@ fn bind(ui: &AppWindow) -> Rc<Controller> {
         (queue, tier, division),
         c.call(
             Call::rank(&queue, &tier, &division),
-            "Rango de chat actualizado.",
+            "Chat rank updated.",
             false
         )
     );
@@ -538,7 +534,7 @@ fn main() -> std::result::Result<(), slint::PlatformError> {
     desktop::monitor(weak.clone());
     background(catalog::upstream, move |v| {
         if let Some(ui) = weak.upgrade() {
-            ui.set_original(v.unwrap_or_else(|_| "Sin conexión".into()).into())
+            ui.set_original(v.unwrap_or_else(|_| "Offline".into()).into())
         }
     });
     slint::run_event_loop()
@@ -552,14 +548,14 @@ mod tests {
         let mut g = Gallery::default();
         for id in 0..31 {
             g.entries.push(Entry::new(
-                format!("Icono {id}"),
+                format!("Icon {id}"),
                 String::new(),
                 id,
                 String::new(),
                 String::new(),
             ));
         }
-        g.filter("ICONO");
+        g.filter("ICON");
         g.page = 2;
         assert_eq!(g.visible(12).count(), 7);
         g.filter("#3");

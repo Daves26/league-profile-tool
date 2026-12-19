@@ -1,6 +1,6 @@
-# Ahri · Portada de League Profile Tool
+# Ahri · League Profile Tool banner
 
-Ilustración creada con la herramienta integrada ImageGen. La referencia de composición y color fue una vista de [dusk.svg](dusk.svg), el paisaje anterior de la aplicación. El original se conserva como [ahri.png](ahri.png). La compilación genera la copia optimizada que integra el ejecutable.
+ImageGen created the illustration using a render of the previous landscape, [dusk.svg](dusk.svg), as a composition and color reference. The source image is [ahri.png](ahri.png). The build embeds an optimized copy in the executable.
 
 ## Prompt
 

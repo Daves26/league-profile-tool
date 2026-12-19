@@ -154,7 +154,7 @@ pub fn website(index: i32) -> Result<()> {
     let url = match index {
         0 => "https://github.com/MManoah/league-profile-tool",
         1 => "https://www.youtube.com/c/mmanoah",
-        _ => return Err("Enlace desconocido.".into()),
+        _ => return Err("Unknown link.".into()),
     };
     let wide: Vec<_> = url.encode_utf16().chain([0]).collect();
     // ShellExecuteW receives only the fixed HTTPS URLs above.
@@ -169,7 +169,7 @@ pub fn website(index: i32) -> Result<()> {
         )
     };
     if result as isize <= 32 {
-        Err("No se pudo abrir el navegador.".into())
+        Err("Could not open the browser.".into())
     } else {
         Ok(())
     }

@@ -2,7 +2,7 @@
 
 Customize your League of Legends profile and look up your purchase history on **Windows x64**. This native fork of [MManoah’s League Profile Tool](https://github.com/MManoah/league-profile-tool) brings all ten original sections to Rust and Slint.
 
-**[Download version 3.0.2 for Windows x64](https://github.com/Daves26/league-profile-tool/releases/download/v3.0.2/League-Profile-Tool-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/Daves26/league-profile-tool/releases/tag/v3.0.2)
+**[Download the latest Windows x64 release](https://github.com/Daves26/league-profile-tool/releases/latest/download/League-Profile-Tool-x64.zip)** · [Release notes and SHA-256 checksum](https://github.com/Daves26/league-profile-tool/releases/latest)
 
 ![LeBlanc in a gold headdress and violet robes against the Noxian skyline, as seen in the Home banner](assets/leblanc.jpg)
 
